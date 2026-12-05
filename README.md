@@ -32,7 +32,7 @@ jupyter lab
 
 Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere CSV mit den Spalten `country`, `population`, `gdp`, `energy_per_capita`, `methane` und `co2` prüfen. Fehlende und doppelte Pflichtspalten werden namentlich gemeldet. Ohne `--data` wird nur das versionierte Sample verwendet; der Modelllauf lädt keine Daten aus dem Netz.
 
-Mit `python validate_model.py --sensitivity --json` lassen sich dieselben Resultate als JSON weiterverwenden. Die [GitHub-Prüfung](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) stellt den Report für das versionierte Demo-Sample als Artefakt `co2-country-holdout` bereit. Er enthält Kennzahlen und Ländergruppen, keine Eingabepfade oder Rohdaten. Die Eingabeprüfung meldet, wie viele CSV-Datensätze verwendet wurden und wie viele wegen fehlender Länderangaben oder ungültiger Zahlen fehlten. Jeder übersprungene Datensatz zählt nur einmal.
+Mit `python validate_model.py --sensitivity --json` lassen sich dieselben Resultate als JSON weiterverwenden. Die [GitHub-Prüfung](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) stellt den Report für das versionierte Demo-Sample als Artefakt `co2-country-holdout` bereit. Er enthält Kennzahlen und Ländergruppen, keine Eingabepfade oder Rohdaten. Die Eingabeprüfung meldet, wie viele CSV-Datensätze verwendet wurden und wie viele wegen fehlender Länderangaben oder ungültiger Zahlen fehlten. Jeder übersprungene Datensatz zählt nur einmal. Der SHA-256-Fingerabdruck bezeichnet die eingelesene CSV-Datei exakt, einschliesslich ihrer Zeilenumbrüche und eines allfälligen UTF-8-BOMs.
 
 ## Automatisierte Prüfungen
 

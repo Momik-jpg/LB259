@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import unicodedata
 from dataclasses import asdict, dataclass
@@ -34,6 +35,7 @@ class InputQuality:
     records_used: int
     missing_country: int
     invalid_numeric: int
+    source_sha256: str
 
 
 def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -50,8 +52,16 @@ def load_data_with_quality(
     country_labels: dict[str, str] = {}
     records_read = missing_country = invalid_numeric = 0
 
-    with data_path.open(encoding="utf-8-sig", newline="") as source:
-        reader = csv.DictReader(source)
+    source_digest = hashlib.sha256()
+    with data_path.open(encoding="utf-8", newline="") as source:
+        def source_lines():
+            # Retain the exact UTF-8 bytes (BOM and line endings included) in
+            # the digest, but do not pass a leading BOM to the CSV parser.
+            for index, line in enumerate(source):
+                source_digest.update(line.encode("utf-8"))
+                yield line.removeprefix("\ufeff") if index == 0 else line
+
+        reader = csv.DictReader(source_lines())
         required = ("country", *FEATURES, TARGET)
         columns = reader.fieldnames or []
         missing = [column for column in required if column not in columns]
@@ -81,7 +91,7 @@ def load_data_with_quality(
 
     if len(set(countries)) < 6:
         raise ValueError("At least six countries are required for grouped validation.")
-    quality = InputQuality(records_read, len(targets), missing_country, invalid_numeric)
+    quality = InputQuality(records_read, len(targets), missing_country, invalid_numeric, source_digest.hexdigest())
     return np.asarray(features), np.asarray(targets), np.asarray(countries), quality
 
 
@@ -200,6 +210,7 @@ def main() -> None:
         print(json.dumps(payload, indent=2, allow_nan=False))
         return
 
+    print(f"CSV source SHA-256: {quality.source_sha256}")
     print(f"CSV records used: {quality.records_used}/{quality.records_read}"
           f" (missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric})")
     for name, score in report.validation_scores.items():

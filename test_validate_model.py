@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 import subprocess
 import sys
@@ -152,6 +153,7 @@ class CountrySplitTests(unittest.TestCase):
 class ReportTests(unittest.TestCase):
     def test_json_counts_each_excluded_row_once_without_leaking_values(self):
         rows = DataLoadingTests.valid_rows()
+        rows[0]["country"] = "Country\r\n0"  # Exercise CSV quoting and raw record endings.
         invalid = [
             {**rows[0], "country": " ", TARGET: "not-a-number"},
             {**rows[1], FEATURES[0]: "private-local-value"},
@@ -160,10 +162,11 @@ class ReportTests(unittest.TestCase):
         script = Path(__file__).with_name("validate_model.py")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.csv"
-            with path.open("w", newline="", encoding="utf-8") as stream:
+            with path.open("w", newline="", encoding="utf-8-sig") as stream:
                 writer = csv.DictWriter(stream, fieldnames=["country", *FEATURES, TARGET])
                 writer.writeheader()
                 writer.writerows(rows + invalid)
+            source_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             result = subprocess.run(
                 [sys.executable, str(script), "--data", str(path), "--json"],
                 check=True, capture_output=True, text=True, timeout=25,
@@ -171,6 +174,7 @@ class ReportTests(unittest.TestCase):
         data = json.loads(result.stdout)
         self.assertEqual(data["input_quality"], {
             "records_read": 9, "records_used": 6, "missing_country": 1, "invalid_numeric": 2,
+            "source_sha256": source_sha256,
         })
         self.assertEqual(sum(split[0] for split in data["default_holdout"]["splits"]), 6)
         self.assertNotIn("private-local-value", result.stdout)
