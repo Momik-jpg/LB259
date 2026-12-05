@@ -230,6 +230,26 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(detailed.startswith(plain))
         self.assertIn("country | test rows | selected MAE | baseline MAE", detailed)
 
+    def test_large_finite_values_are_reported_without_a_model_traceback(self):
+        script = Path(__file__).with_name("validate_model.py")
+        for column in (FEATURES[0], TARGET):
+            with self.subTest(column=column), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "extreme.csv"
+                rows = [{**row, column: "1e100"} for row in DataLoadingTests.valid_rows()]
+                with path.open("w", newline="", encoding="utf-8") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=["country", *FEATURES, TARGET])
+                    writer.writeheader()
+                    writer.writerows(rows)
+                run = subprocess.run(
+                    [sys.executable, str(script), "--data", str(path), "--json"],
+                    capture_output=True, encoding="utf-8", timeout=25,
+                )
+                self.assertEqual(2, run.returncode)
+                self.assertEqual("", run.stdout)
+                self.assertIn("Rescale the input", run.stderr)
+                self.assertNotIn("Traceback", run.stderr)
+                self.assertNotIn(str(path), run.stderr)
+
     def test_json_counts_each_excluded_row_once_without_leaking_values(self):
         rows = DataLoadingTests.valid_rows()
         rows[0]["country"] = "Country\r\n0"  # Exercise CSV quoting and raw record endings.

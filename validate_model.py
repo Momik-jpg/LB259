@@ -25,6 +25,9 @@ FEATURES = ("population", "gdp", "energy_per_capita", "methane")
 TARGET = "co2"
 RANDOM_STATE = 42
 SENSITIVITY_SEEDS = (17, RANDOM_STATE, 84, 124, 201)
+# The tree implementation uses float32 features. Keep both data and targets in
+# this conservative magnitude range so squared errors remain representable too.
+MAX_MODEL_MAGNITUDE = float(np.finfo(np.float32).max)
 
 
 def normalize_country_label(value: str) -> str:
@@ -97,6 +100,11 @@ def load_data_with_quality(
             if not np.isfinite(values).all() or not np.isfinite(target):
                 invalid_numeric += 1
                 continue
+            if any(abs(value) > MAX_MODEL_MAGNITUDE for value in (*values, target)):
+                raise ValueError(
+                    f"CSV record {records_read} exceeds the supported numeric magnitude. "
+                    "Rescale the input or check its units before validation."
+                )
             key = country.casefold()
             code = normalize_country_label(row.get("iso_code") or "").upper()
             # A code can reveal aliases hidden by label-only splitting. Do not
