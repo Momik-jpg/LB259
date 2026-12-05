@@ -48,7 +48,7 @@ Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vol
 
 Für Tabellenexporte mit Semikolon und Dezimalkomma verwende
 `python validate_model.py --data export.csv --csv-style semicolon-comma`.
-Bei Semikolon und Dezimalpunkt wähle `semicolon-dot`. Ohne Option bleibt das
+Bei Semikolon und Dezimalpunkt wähle `semicolon-dot`. Zahlen dürfen ein Vorzeichen und einen Exponenten enthalten. Ziffern ausserhalb von `0–9`, Tausendertrennzeichen und Unterstriche gelten als ungültige Eingabe, nicht als Modellwerte. Ohne Option bleibt das
 bisherige Format (Komma als Spaltentrenner, Dezimalpunkt). Wähle das Format
 passend zur Datei. Zahlen mit Tausendertrennzeichen oder gemischten Dezimalzeichen
 werden im Dezimalkomma-Modus als ungültig ausgewiesen und nicht umgedeutet.

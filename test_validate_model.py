@@ -121,6 +121,34 @@ class DataLoadingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing required CSV columns"):
                 load_data(path)
 
+    def test_numeric_csv_fields_reject_code_literals_and_non_ascii_digits_in_each_style(self):
+        fields = ["country", *FEATURES, TARGET]
+        formats = (
+            ("standard", ",", " +.5e1 ", "2."),
+            ("semicolon-dot", ";", " +.5e1 ", "2."),
+            ("semicolon-comma", ";", " +,5e1 ", "2,"),
+        )
+        malformed = ("1_000", "１２", "١٢")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "numbers.csv"
+            for style, delimiter, population, target in formats:
+                with self.subTest(style=style):
+                    with path.open("w", encoding="utf-8", newline="") as output:
+                        writer = csv.writer(output, delimiter=delimiter)
+                        writer.writerow(fields)
+                        for index in range(6):
+                            writer.writerow([f"Country {index}", population, 1, 2, 3, target])
+                        for index, value in enumerate(malformed):
+                            writer.writerow([f"Invalid {index}", value, 1, 2, 3, target])
+
+                    x, y, countries, quality = load_data_with_quality(path, csv_style=style)
+                    self.assertEqual(quality.records_read, 9)
+                    self.assertEqual(quality.records_used, 6)
+                    self.assertEqual(quality.invalid_numeric, 3)
+                    np.testing.assert_array_equal(x[:, 0], np.full(6, 5.0))
+                    np.testing.assert_array_equal(y, np.full(6, 2.0))
+                    self.assertEqual(list(countries), [f"Country {index}" for index in range(6)])
+
     def test_missing_country_rows_do_not_form_a_validation_group(self):
         rows = self.valid_rows()
         for country in ("", "   ", None):

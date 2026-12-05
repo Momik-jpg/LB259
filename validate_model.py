@@ -32,7 +32,10 @@ CSV_STYLES = {
     "semicolon-dot": (";", "."),
     "semicolon-comma": (";", ","),
 }
-DECIMAL_COMMA_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:,[0-9]*)?|,[0-9]+)(?:[eE][+-]?[0-9]+)?")
+CSV_NUMBER = {
+    mark: re.compile(rf"[+-]?(?:[0-9]+(?:[{mark}][0-9]*)?|[{mark}][0-9]+)(?:[eE][+-]?[0-9]+)?")
+    for mark in (".", ",")
+}
 # The tree implementation uses float32 features. Keep both data and targets in
 # this conservative magnitude range so squared errors remain representable too.
 MAX_MODEL_MAGNITUDE = float(np.finfo(np.float32).max)
@@ -40,13 +43,10 @@ MIN_NORMAL_SQUARE_ROOT = math.sqrt(np.finfo(np.float64).tiny)
 
 
 def parse_csv_number(value: str, decimal_mark: str) -> float:
-    if decimal_mark == ",":
-        value = value.strip()
-        if not DECIMAL_COMMA_NUMBER.fullmatch(value):
-            raise ValueError("Not a decimal-comma number")
-        value = value.replace(",", ".")
-    return float(value)
-
+    value = value.strip()
+    if not CSV_NUMBER[decimal_mark].fullmatch(value):
+        raise ValueError("Not a number in the selected CSV format")
+    return float(value if decimal_mark == "." else value.replace(",", "."))
 
 def normalize_country_label(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).split())
