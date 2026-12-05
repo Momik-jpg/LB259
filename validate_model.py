@@ -28,11 +28,27 @@ def normalize_country_label(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).split())
 
 
+@dataclass(frozen=True)
+class InputQuality:
+    records_read: int
+    records_used: int
+    missing_country: int
+    invalid_numeric: int
+
+
 def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    x, y, countries, _ = load_data_with_quality(data_path)
+    return x, y, countries
+
+
+def load_data_with_quality(
+    data_path: Path = DATA_PATH,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, InputQuality]:
     features: list[list[float]] = []
     targets: list[float] = []
     countries: list[str] = []
     country_labels: dict[str, str] = {}
+    records_read = missing_country = invalid_numeric = 0
 
     with data_path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
@@ -45,15 +61,19 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
         if duplicates:
             raise ValueError(f"Duplicate required CSV columns: {', '.join(duplicates)}")
         for row in reader:
+            records_read += 1
             country = normalize_country_label(row.get("country") or "")
             if not country:
+                missing_country += 1
                 continue
             try:
                 values = [float(row[name]) for name in FEATURES]
                 target = float(row[TARGET])
             except (KeyError, TypeError, ValueError):
+                invalid_numeric += 1
                 continue
             if not np.isfinite(values).all() or not np.isfinite(target):
+                invalid_numeric += 1
                 continue
             features.append(values)
             targets.append(target)
@@ -61,7 +81,8 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
 
     if len(set(countries)) < 6:
         raise ValueError("At least six countries are required for grouped validation.")
-    return np.asarray(features), np.asarray(targets), np.asarray(countries)
+    quality = InputQuality(records_read, len(targets), missing_country, invalid_numeric)
+    return np.asarray(features), np.asarray(targets), np.asarray(countries), quality
 
 
 def split_by_country(groups: np.ndarray, seed: int = RANDOM_STATE) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -158,7 +179,7 @@ def main() -> None:
     parser.add_argument("--json", action="store_true", help="Write a machine-readable report to stdout")
     args = parser.parse_args()
     try:
-        x, y, countries = load_data(args.data)
+        x, y, countries, quality = load_data_with_quality(args.data)
     except (OSError, ValueError) as error:
         parser.exit(2, f"Input error: {error}\n")
 
@@ -172,12 +193,15 @@ def main() -> None:
             "schema_version": 1,
             "features": FEATURES,
             "target": TARGET,
+            "input_quality": asdict(quality),
             "default_holdout": {"seed": RANDOM_STATE, **asdict(report)},
             "sensitivity": [{"seed": seed, **asdict(result)} for seed, result in sensitivity],
         }
         print(json.dumps(payload, indent=2, allow_nan=False))
         return
 
+    print(f"CSV records used: {quality.records_used}/{quality.records_read}"
+          f" (missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric})")
     for name, score in report.validation_scores.items():
         print(f"validation {name:>12}: MAE={score:.3f}")
 
