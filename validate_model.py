@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ DATA_PATH = Path(__file__).parent / "data" / "co2_clean_1000.csv"
 FEATURES = ("population", "gdp", "energy_per_capita", "methane")
 TARGET = "co2"
 RANDOM_STATE = 42
+SENSITIVITY_SEEDS = (17, RANDOM_STATE, 84, 124, 201)
 
 
 def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -51,17 +53,17 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
     return np.asarray(features), np.asarray(targets), np.asarray(countries)
 
 
-def split_by_country(groups: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def split_by_country(groups: np.ndarray, seed: int = RANDOM_STATE) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     all_indices = np.arange(len(groups))
-    outer = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=RANDOM_STATE)
+    outer = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
     development, test = next(outer.split(all_indices, groups=groups))
 
-    inner = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=RANDOM_STATE)
+    inner = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
     train_local, validation_local = next(inner.split(development, groups=groups[development]))
     return development[train_local], development[validation_local], test
 
 
-def candidates() -> dict[str, object]:
+def candidates(seed: int = RANDOM_STATE) -> dict[str, object]:
     return {
         "linear": Pipeline([
             ("scale", StandardScaler()),
@@ -71,7 +73,7 @@ def candidates() -> dict[str, object]:
             f"tree-depth-{depth}": DecisionTreeRegressor(
                 max_depth=depth,
                 min_samples_leaf=10,
-                random_state=RANDOM_STATE,
+                random_state=seed,
             )
             for depth in (2, 4, 6)
         },
@@ -96,40 +98,76 @@ def country_mean_absolute_error(
     ]))
 
 
+@dataclass(frozen=True)
+class HoldoutResult:
+    selected_model: str
+    validation_scores: dict[str, float]
+    splits: tuple[tuple[int, int], ...]
+    test_countries: tuple[str, ...]
+    selected_metrics: dict[str, float]
+    baseline_metrics: dict[str, float]
+
+
+def evaluate_holdout(x: np.ndarray, y: np.ndarray, countries: np.ndarray, seed: int = RANDOM_STATE) -> HoldoutResult:
+    train, validation, test = split_by_country(countries, seed)
+    models = candidates(seed)
+    validation_scores: dict[str, float] = {}
+
+    for name, model in models.items():
+        model.fit(x[train], y[train])
+        validation_scores[name] = mean_absolute_error(y[validation], model.predict(x[validation]))
+
+    selected_name = min(validation_scores, key=validation_scores.get)
+    development = np.concatenate((train, validation))
+    selected = models[selected_name].fit(x[development], y[development])
+    baseline = DummyRegressor(strategy="median").fit(x[development], y[development])
+
+    def test_metrics(predictions: np.ndarray) -> dict[str, float]:
+        result = metrics(y[test], predictions)
+        result["country-average MAE"] = country_mean_absolute_error(y[test], predictions, countries[test])
+        return result
+
+    return HoldoutResult(
+        selected_model=selected_name,
+        validation_scores=validation_scores,
+        splits=tuple((len(indices), len(set(countries[indices]))) for indices in (train, validation, test)),
+        test_countries=tuple(sorted(set(countries[test]))),
+        selected_metrics=test_metrics(selected.predict(x[test])),
+        baseline_metrics=test_metrics(baseline.predict(x[test])),
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate CO2 models on held-out countries.")
     parser.add_argument("--data", type=Path, default=DATA_PATH, help="Input CSV (default: bundled demo sample)")
+    parser.add_argument("--sensitivity", action="store_true", help="Compare five fixed country splits")
     args = parser.parse_args()
     try:
         x, y, countries = load_data(args.data)
     except (OSError, ValueError) as error:
         parser.exit(2, f"Input error: {error}\n")
-    train, validation, test = split_by_country(countries)
-    models = candidates()
 
-    validation_scores: dict[str, float] = {}
-    for name, model in models.items():
-        model.fit(x[train], y[train])
-        score = mean_absolute_error(y[validation], model.predict(x[validation]))
-        validation_scores[name] = score
+    report = evaluate_holdout(x, y, countries)
+    for name, score in report.validation_scores.items():
         print(f"validation {name:>12}: MAE={score:.3f}")
 
-    selected_name = min(validation_scores, key=validation_scores.get)
-    selected = models[selected_name]
-    development = np.concatenate((train, validation))
-    selected.fit(x[development], y[development])
-    baseline = DummyRegressor(strategy="median").fit(x[development], y[development])
-
-    print(f"\nselected model: {selected_name}")
-    for label, indices in (("train", train), ("validation", validation), ("test", test)):
-        print(f"{label} split: {len(indices)} rows, {len(set(countries[indices]))} countries")
-    print(f"held-out countries: {', '.join(sorted(set(countries[test])))}")
-    for label, model in (("selected", selected), ("median baseline", baseline)):
-        predicted = model.predict(x[test])
-        final_metrics = metrics(y[test], predicted)
-        final_metrics["country-average MAE"] = country_mean_absolute_error(y[test], predicted, countries[test])
+    print(f"\nselected model: {report.selected_model}")
+    for label, (rows, country_count) in zip(("train", "validation", "test"), report.splits):
+        print(f"{label} split: {rows} rows, {country_count} countries")
+    print(f"held-out countries: {', '.join(report.test_countries)}")
+    for label, final_metrics in (("selected", report.selected_metrics), ("median baseline", report.baseline_metrics)):
         for name, value in final_metrics.items():
             print(f"{label} test {name}: {value:.3f}")
+
+    if args.sensitivity:
+        print("\nSensitivity to the split (overlapping holdouts; not confidence intervals):")
+        print("seed | selected model | test MAE | baseline MAE | test countries")
+        for seed in SENSITIVITY_SEEDS:
+            result = report if seed == RANDOM_STATE else evaluate_holdout(x, y, countries, seed)
+            print(
+                f"{seed:>4} | {result.selected_model:>14} | {result.selected_metrics['MAE']:>8.3f}"
+                f" | {result.baseline_metrics['MAE']:>12.3f} | {len(result.test_countries)}"
+            )
 
 
 if __name__ == "__main__":

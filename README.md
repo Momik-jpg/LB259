@@ -55,6 +55,10 @@ Der Entscheidungsbaum mit Tiefe 6 hatte den kleinsten MAE auf der Validierungsgr
 
 Fehlerwerte sind in der Einheit des Zielfelds `co2` angegeben. Das Ergebnis gehört zu diesem Sample und diesem Gruppensplit. Die beiden Grafiken darunter stammen aus den ursprünglichen Notebooks, nicht aus diesem Holdout.
 
+### Wie stark hängt das Ergebnis von der Länderaufteilung ab?
+
+`python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten.
+
 ### Zusammenhang zwischen BIP und CO₂
 
 ![Regressionsdarstellung von BIP und CO₂-Emissionen](plots/gdp_vs_co2_regression.png)

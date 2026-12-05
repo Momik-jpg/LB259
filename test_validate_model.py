@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from validate_model import FEATURES, TARGET, country_mean_absolute_error, load_data, split_by_country
+from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, split_by_country
 
 
 class DataLoadingTests(unittest.TestCase):
@@ -88,6 +88,30 @@ class CountrySplitTests(unittest.TestCase):
             np.testing.assert_array_equal(first[i], second[i])
             for j in range(i + 1, 3):
                 self.assertTrue(country_sets[i].isdisjoint(country_sets[j]))
+
+
+    def test_alt_seed_produces_distinct_and_reproducible_country_holdouts(self):
+        groups = np.repeat([f"Country {index}" for index in range(12)], 6)
+        default_test_groups = set(groups[split_by_country(groups)[2]])
+        alt = split_by_country(groups, seed=17)
+        self.assertNotEqual(default_test_groups, set(groups[alt[2]]))
+        for indices, repeated in zip(alt, split_by_country(groups, seed=17)):
+            np.testing.assert_array_equal(indices, repeated)
+        self.assertFalse(set(groups[alt[0]]) & set(groups[alt[2]]))
+        self.assertFalse(set(groups[alt[1]]) & set(groups[alt[2]]))
+
+    def test_baseline_median_is_fitted_without_held_out_targets(self):
+        groups = np.repeat([f"Country {index}" for index in range(12)], 4)
+        train, validation, test = split_by_country(groups)
+        x = np.arange(len(groups), dtype=float).reshape(-1, 1)
+        y = np.zeros(len(groups))
+        y[np.concatenate((train, validation))] = 1
+        y[test] = 100
+
+        result = evaluate_holdout(x, y, groups)
+
+        self.assertEqual(result.baseline_metrics["MAE"], 99.0)
+        self.assertEqual(set(result.test_countries), set(groups[test]))
 
 
 class CountryMetricsTests(unittest.TestCase):
