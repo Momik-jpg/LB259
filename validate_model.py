@@ -133,11 +133,14 @@ def candidates(seed: int = RANDOM_STATE) -> dict[str, object]:
     }
 
 
-def metrics(expected: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
+def metrics(expected: np.ndarray, predicted: np.ndarray) -> dict[str, float | None]:
+    # R² divides by target variance. A constant or single-row holdout has
+    # no meaningful R², even when every prediction matches exactly.
+    r2 = r2_score(expected, predicted) if expected.size >= 2 and np.any(expected != expected[0]) else None
     return {
         "MAE": mean_absolute_error(expected, predicted),
         "RMSE": mean_squared_error(expected, predicted) ** 0.5,
-        "R2": r2_score(expected, predicted),
+        "R2": r2,
     }
 
 
@@ -157,8 +160,8 @@ class HoldoutResult:
     validation_scores: dict[str, float]
     splits: tuple[tuple[int, int], ...]
     test_countries: tuple[str, ...]
-    selected_metrics: dict[str, float]
-    baseline_metrics: dict[str, float]
+    selected_metrics: dict[str, float | None]
+    baseline_metrics: dict[str, float | None]
 
 
 def evaluate_holdout(x: np.ndarray, y: np.ndarray, countries: np.ndarray, seed: int = RANDOM_STATE) -> HoldoutResult:
@@ -175,7 +178,7 @@ def evaluate_holdout(x: np.ndarray, y: np.ndarray, countries: np.ndarray, seed: 
     selected = models[selected_name].fit(x[development], y[development])
     baseline = DummyRegressor(strategy="median").fit(x[development], y[development])
 
-    def test_metrics(predictions: np.ndarray) -> dict[str, float]:
+    def test_metrics(predictions: np.ndarray) -> dict[str, float | None]:
         result = metrics(y[test], predictions)
         result["country-average MAE"] = country_mean_absolute_error(y[test], predictions, countries[test])
         return result
@@ -233,7 +236,8 @@ def main() -> None:
     print(f"held-out countries: {', '.join(report.test_countries)}")
     for label, final_metrics in (("selected", report.selected_metrics), ("median baseline", report.baseline_metrics)):
         for name, value in final_metrics.items():
-            print(f"{label} test {name}: {value:.3f}")
+            display = "n/a (undefined)" if value is None else f"{value:.3f}"
+            print(f"{label} test {name}: {display}")
 
     if args.sensitivity:
         print("\nSensitivity to the split (overlapping holdouts; not confidence intervals):")

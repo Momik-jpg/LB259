@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, split_by_country
+from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, metrics, split_by_country
 
 
 class DataLoadingTests(unittest.TestCase):
@@ -219,7 +219,36 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn(str(script.parent), result.stdout)
 
 
+    def test_constant_holdouts_report_undefined_r2_without_invalid_json(self):
+        script = Path(__file__).with_name("validate_model.py")
+        rows = [{**row, TARGET: 20} for row in DataLoadingTests.valid_rows()]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "constant.csv"
+            with path.open("w", encoding="utf-8", newline="") as output:
+                writer = csv.DictWriter(output, fieldnames=["country", *FEATURES, TARGET])
+                writer.writeheader()
+                writer.writerows(rows)
+            args = [sys.executable, str(script), "--data", str(path), "--sensitivity"]
+            result = subprocess.run(args + ["--json"], check=True, capture_output=True, text=True, timeout=25)
+            human = subprocess.run(args, check=True, capture_output=True, text=True, timeout=25)
+
+        payload = json.loads(result.stdout)
+        for report in (payload["default_holdout"], *payload["sensitivity"]):
+            for mode in ("selected_metrics", "baseline_metrics"):
+                self.assertIsNone(report[mode]["R2"])
+                self.assertAlmostEqual(report[mode]["MAE"], 0.0)
+        self.assertIn("test R2: n/a", human.stdout)
+
+
 class CountryMetricsTests(unittest.TestCase):
+    def test_r2_only_exists_for_a_non_constant_holdout(self):
+        for expected, predicted in (([3], [3]), ([3, 3], [3, 4]), ([3, 3], [3, 3])):
+            with self.subTest(expected=expected, predicted=predicted):
+                result = metrics(np.array(expected), np.array(predicted))
+                self.assertIsNone(result["R2"])
+                self.assertTrue(np.isfinite(result["MAE"]))
+        self.assertEqual(metrics(np.array([1, 2]), np.array([1, 2]))["R2"], 1.0)
+
     def test_country_mean_does_not_overweight_a_country_with_more_rows(self):
         expected = np.array([10., 0., 0., 0.])
         predicted = np.zeros(4)
