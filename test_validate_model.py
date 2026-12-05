@@ -15,7 +15,7 @@ from validate_model import FEATURES, TARGET, country_mean_absolute_error, evalua
 
 
 class DataLoadingTests(unittest.TestCase):
-    def load_rows(self, rows, include_country=True, encoding="utf-8", include_iso=False):
+    def load_rows(self, rows, include_country=True, encoding="utf-8", include_iso=False, include_year=False):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.csv"
             fields = [*FEATURES, TARGET]
@@ -23,6 +23,8 @@ class DataLoadingTests(unittest.TestCase):
                 fields.insert(0, "country")
             if include_iso:
                 fields.insert(1, "iso_code")
+            if include_year:
+                fields.append("year")
             with path.open("w", encoding=encoding, newline="") as output:
                 writer = csv.DictWriter(output, fieldnames=fields)
                 writer.writeheader()
@@ -65,6 +67,35 @@ class DataLoadingTests(unittest.TestCase):
             path.write_text("country,iso_code,iso_code,population,gdp,energy_per_capita,methane,co2\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Duplicate CSV column: iso_code"):
                 load_data(path)
+
+    def test_duplicate_country_years_are_not_counted_as_separate_observations(self):
+        rows = [{**row, "year": 2020} for row in self.valid_rows()]
+        rows.append({**rows[0], "country": " ＣＯＵＮＴＲＹ  0 ", "year": " ２０２０ ", TARGET: 999})
+        with self.assertRaisesRegex(ValueError, r"CSV records 1 and 7 repeat the same country and year \(2020\)"):
+            self.load_rows(rows, include_year=True)
+
+    def test_other_years_and_countries_remain_separate_observations(self):
+        rows = [{**row, "year": 2020} for row in self.valid_rows()]
+        rows.append({**rows[0], "year": 2021})
+        x, _, countries = self.load_rows(rows, include_year=True)
+        self.assertEqual(len(x), 7)
+        self.assertEqual(len(set(countries)), 6)
+
+    def test_duplicate_year_column_is_not_ambiguous(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ambiguous.csv"
+            with path.open("w", encoding="utf-8", newline="") as output:
+                csv.writer(output).writerow(("country", "year", "year", *FEATURES, TARGET))
+            with self.assertRaisesRegex(ValueError, "Duplicate CSV column: year"):
+                load_data(path)
+
+    def test_provided_year_column_requires_a_real_year(self):
+        for bad_year in ("", "nan", "20.5", "2e3", "0"):
+            with self.subTest(bad_year=bad_year):
+                rows = [{**row, "year": 2020} for row in self.valid_rows()]
+                rows[0]["year"] = bad_year
+                with self.assertRaisesRegex(ValueError, "CSV record 1 has an invalid year"):
+                    self.load_rows(rows, include_year=True)
 
     def test_missing_country_rows_do_not_form_a_validation_group(self):
         rows = self.valid_rows()

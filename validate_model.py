@@ -58,6 +58,7 @@ def load_data_with_quality(
     country_labels: dict[str, str] = {}
     country_by_iso: dict[str, str] = {}
     iso_by_country: dict[str, str] = {}
+    country_year_records: dict[tuple[str, int], int] = {}
     records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
     source_digest = hashlib.sha256()
@@ -78,8 +79,10 @@ def load_data_with_quality(
         duplicates = [column for column in required if columns.count(column) > 1]
         if duplicates:
             raise ValueError(f"Duplicate required CSV columns: {', '.join(duplicates)}")
-        if columns.count("iso_code") > 1:
-            raise ValueError("Duplicate CSV column: iso_code")
+        for column in ("iso_code", "year"):
+            if columns.count(column) > 1:
+                raise ValueError(f"Duplicate CSV column: {column}")
+        has_year = "year" in columns
         for row in reader:
             records_read += 1
             # DictReader puts excess fields under None and fills absent
@@ -114,6 +117,18 @@ def load_data_with_quality(
                     raise ValueError("Same ISO code has multiple country labels. Standardize them before validation.")
                 if iso_by_country.setdefault(key, code) != code:
                     raise ValueError("Same country label has multiple ISO codes. Resolve them before validation.")
+            if has_year:
+                year_text = unicodedata.normalize("NFKC", row["year"]).strip()
+                is_year_number = 1 <= len(year_text) <= 4 and year_text.isascii() and year_text.isdecimal()
+                year = int(year_text) if is_year_number else 0
+                if year == 0:
+                    raise ValueError(f"CSV record {records_read} has an invalid year; use a whole year from 1 to 9999.")
+                previous_record = country_year_records.setdefault((key, year), records_read)
+                if previous_record != records_read:
+                    raise ValueError(
+                        f"CSV records {previous_record} and {records_read} repeat the same country and year ({year}). "
+                        "Keep one observation per country and year before validation."
+                    )
             features.append(values)
             targets.append(target)
             countries.append(country_labels.setdefault(key, country))
