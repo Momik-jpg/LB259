@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -147,6 +148,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Validate CO2 models on held-out countries.")
     parser.add_argument("--data", type=Path, default=DATA_PATH, help="Input CSV (default: bundled demo sample)")
     parser.add_argument("--sensitivity", action="store_true", help="Compare five fixed country splits")
+    parser.add_argument("--json", action="store_true", help="Write a machine-readable report to stdout")
     args = parser.parse_args()
     try:
         x, y, countries = load_data(args.data)
@@ -154,6 +156,21 @@ def main() -> None:
         parser.exit(2, f"Input error: {error}\n")
 
     report = evaluate_holdout(x, y, countries)
+    sensitivity = [
+        (seed, report if seed == RANDOM_STATE else evaluate_holdout(x, y, countries, seed))
+        for seed in SENSITIVITY_SEEDS
+    ] if args.sensitivity else []
+    if args.json:
+        payload = {
+            "schema_version": 1,
+            "features": FEATURES,
+            "target": TARGET,
+            "default_holdout": {"seed": RANDOM_STATE, **asdict(report)},
+            "sensitivity": [{"seed": seed, **asdict(result)} for seed, result in sensitivity],
+        }
+        print(json.dumps(payload, indent=2, allow_nan=False))
+        return
+
     for name, score in report.validation_scores.items():
         print(f"validation {name:>12}: MAE={score:.3f}")
 
@@ -168,8 +185,7 @@ def main() -> None:
     if args.sensitivity:
         print("\nSensitivity to the split (overlapping holdouts; not confidence intervals):")
         print("seed | selected model | test MAE | baseline MAE | test countries")
-        for seed in SENSITIVITY_SEEDS:
-            result = report if seed == RANDOM_STATE else evaluate_holdout(x, y, countries, seed)
+        for seed, result in sensitivity:
             print(
                 f"{seed:>4} | {result.selected_model:>14} | {result.selected_metrics['MAE']:>8.3f}"
                 f" | {result.baseline_metrics['MAE']:>12.3f} | {len(result.test_countries)}"

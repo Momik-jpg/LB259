@@ -1,4 +1,7 @@
 import csv
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -133,6 +136,25 @@ class CountrySplitTests(unittest.TestCase):
 
         self.assertEqual(result.baseline_metrics["MAE"], 99.0)
         self.assertEqual(set(result.test_countries), set(groups[test]))
+
+
+class ReportTests(unittest.TestCase):
+    def test_json_cli_reports_the_same_default_holdout_among_all_sensitivity_seeds(self):
+        script = Path(__file__).with_name("validate_model.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "--sensitivity", "--json"],
+            check=True, capture_output=True, text=True, timeout=25,
+        )
+        data = json.loads(result.stdout)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["features"], list(FEATURES))
+        self.assertEqual(data["target"], TARGET)
+        self.assertEqual([report["seed"] for report in data["sensitivity"]], [17, 42, 84, 124, 201])
+        default = data["default_holdout"]
+        self.assertEqual(default, data["sensitivity"][1])
+        self.assertEqual(len(default["test_countries"]), 6)
+        self.assertIn("MAE", default["baseline_metrics"])
+        self.assertNotIn(str(script.parent), result.stdout)
 
 
 class CountryMetricsTests(unittest.TestCase):
