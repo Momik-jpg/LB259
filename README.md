@@ -30,7 +30,7 @@ python -m pip install -r requirements.txt
 jupyter lab
 ```
 
-Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere CSV mit den Spalten `country`, `population`, `gdp`, `energy_per_capita`, `methane` und `co2` prüfen. Fehlende Pflichtspalten werden namentlich gemeldet. Ohne `--data` wird nur das versionierte Sample verwendet; der Modelllauf lädt keine Daten aus dem Netz.
+Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere CSV mit den Spalten `country`, `population`, `gdp`, `energy_per_capita`, `methane` und `co2` prüfen. Fehlende und doppelte Pflichtspalten werden namentlich gemeldet. Ohne `--data` wird nur das versionierte Sample verwendet; der Modelllauf lädt keine Daten aus dem Netz.
 
 ## Automatisierte Prüfungen
 
@@ -38,7 +38,7 @@ Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere
 python -m unittest discover -v
 ```
 
-Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen; Leerzeichen am Rand werden entfernt, damit dasselbe Land nicht in mehreren Gruppen landet. Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.
+Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen. Unterschiede in Gross-/Kleinschreibung, Leerzeichen und Unicode-Darstellung bilden keine zusätzlichen Ländergruppen. Inhaltlich verschiedene Bezeichnungen wie ISO-Codes und ausgeschriebene Namen müssen zuvor vereinheitlicht werden. Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.
 
 Unter Linux und macOS: `python3.12 -m venv .venv` und `source .venv/bin/activate`. Die übrigen Python-Befehle bleiben gleich.
 

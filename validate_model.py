@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,15 +27,20 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
     features: list[list[float]] = []
     targets: list[float] = []
     countries: list[str] = []
+    country_labels: dict[str, str] = {}
 
     with data_path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         required = ("country", *FEATURES, TARGET)
-        missing = [column for column in required if column not in (reader.fieldnames or ())]
+        columns = reader.fieldnames or []
+        missing = [column for column in required if column not in columns]
         if missing:
             raise ValueError(f"Missing required CSV columns: {', '.join(missing)}")
+        duplicates = [column for column in required if columns.count(column) > 1]
+        if duplicates:
+            raise ValueError(f"Duplicate required CSV columns: {', '.join(duplicates)}")
         for row in reader:
-            country = (row.get("country") or "").strip()
+            country = " ".join(unicodedata.normalize("NFKC", row.get("country") or "").split())
             if not country:
                 continue
             try:
@@ -46,7 +52,7 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
                 continue
             features.append(values)
             targets.append(target)
-            countries.append(country)
+            countries.append(country_labels.setdefault(country.casefold(), country))
 
     if len(set(countries)) < 6:
         raise ValueError("At least six countries are required for grouped validation.")

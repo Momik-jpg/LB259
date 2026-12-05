@@ -51,6 +51,27 @@ class DataLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "At least six countries"):
             self.load_rows(rows)
 
+    def test_country_spelling_variants_do_not_create_extra_groups(self):
+        rows = self.valid_rows()[:5]
+        rows.append({**rows[0], "country": "ＣＯＵＮＴＲＹ\u00a0  0"})
+        with self.assertRaisesRegex(ValueError, "At least six countries"):
+            self.load_rows(rows)
+
+    def test_variants_keep_one_group_and_a_readable_country_label(self):
+        rows = self.valid_rows()
+        rows[0]["country"] = "Côte d’Ivoire"
+        rows.append({**rows[0], "country": "co\u0302te  d’ivoire"})
+        _, _, countries = self.load_rows(rows)
+        self.assertEqual(countries[0], "Côte d’Ivoire")
+        self.assertEqual(countries[0], countries[-1])
+
+    def test_duplicate_required_header_is_not_silently_overwritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ambiguous.csv"
+            path.write_text("country,population,gdp,energy_per_capita,methane,co2,co2\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate required CSV columns: co2"):
+                load_data(path)
+
     def test_missing_country_column_has_a_clear_validation_error(self):
         rows = [{key: value for key, value in row.items() if key != "country"} for row in self.valid_rows()]
         with self.assertRaisesRegex(ValueError, "Missing required CSV columns: country"):
