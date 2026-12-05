@@ -35,6 +35,7 @@ class InputQuality:
     records_used: int
     missing_country: int
     invalid_numeric: int
+    invalid_row_shape: int
     source_sha256: str
 
 
@@ -50,7 +51,7 @@ def load_data_with_quality(
     targets: list[float] = []
     countries: list[str] = []
     country_labels: dict[str, str] = {}
-    records_read = missing_country = invalid_numeric = 0
+    records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
     source_digest = hashlib.sha256()
     with data_path.open(encoding="utf-8", newline="") as source:
@@ -61,7 +62,7 @@ def load_data_with_quality(
                 source_digest.update(line.encode("utf-8"))
                 yield line.removeprefix("\ufeff") if index == 0 else line
 
-        reader = csv.DictReader(source_lines())
+        reader = csv.DictReader(source_lines(), strict=True)
         required = ("country", *FEATURES, TARGET)
         columns = reader.fieldnames or []
         missing = [column for column in required if column not in columns]
@@ -72,6 +73,11 @@ def load_data_with_quality(
             raise ValueError(f"Duplicate required CSV columns: {', '.join(duplicates)}")
         for row in reader:
             records_read += 1
+            # DictReader puts excess fields under None and fills absent
+            # fields with None. Neither is the same as an empty CSV cell.
+            if None in row or any(value is None for value in row.values()):
+                invalid_row_shape += 1
+                continue
             country = normalize_country_label(row.get("country") or "")
             if not country:
                 missing_country += 1
@@ -91,7 +97,9 @@ def load_data_with_quality(
 
     if len(set(countries)) < 6:
         raise ValueError("At least six countries are required for grouped validation.")
-    quality = InputQuality(records_read, len(targets), missing_country, invalid_numeric, source_digest.hexdigest())
+    quality = InputQuality(
+        records_read, len(targets), missing_country, invalid_numeric, invalid_row_shape, source_digest.hexdigest()
+    )
     return np.asarray(features), np.asarray(targets), np.asarray(countries), quality
 
 
@@ -190,6 +198,8 @@ def main() -> None:
     args = parser.parse_args()
     try:
         x, y, countries, quality = load_data_with_quality(args.data)
+    except csv.Error as error:
+        parser.exit(2, f"CSV structure error: {error}\n")
     except (OSError, ValueError) as error:
         parser.exit(2, f"Input error: {error}\n")
 
@@ -212,7 +222,8 @@ def main() -> None:
 
     print(f"CSV source SHA-256: {quality.source_sha256}")
     print(f"CSV records used: {quality.records_used}/{quality.records_read}"
-          f" (missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric})")
+          f" (missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric},"
+          f" wrong field count: {quality.invalid_row_shape})")
     for name, score in report.validation_scores.items():
         print(f"validation {name:>12}: MAE={score:.3f}")
 

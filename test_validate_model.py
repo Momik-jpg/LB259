@@ -166,6 +166,8 @@ class ReportTests(unittest.TestCase):
                 writer = csv.DictWriter(stream, fieldnames=["country", *FEATURES, TARGET])
                 writer.writeheader()
                 writer.writerows(rows + invalid)
+                stream.write("Country 3,1,2,3,4,5,6\r\n")
+                stream.write("Country 4,1,2,3,4\r\n")
             source_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             result = subprocess.run(
                 [sys.executable, str(script), "--data", str(path), "--json"],
@@ -173,12 +175,31 @@ class ReportTests(unittest.TestCase):
             )
         data = json.loads(result.stdout)
         self.assertEqual(data["input_quality"], {
-            "records_read": 9, "records_used": 6, "missing_country": 1, "invalid_numeric": 2,
+            "records_read": 11, "records_used": 6, "missing_country": 1, "invalid_numeric": 2,
+            "invalid_row_shape": 2,
             "source_sha256": source_sha256,
         })
         self.assertEqual(sum(split[0] for split in data["default_holdout"]["splits"]), 6)
         self.assertNotIn("private-local-value", result.stdout)
         self.assertNotIn(str(path), result.stdout)
+
+    def test_cli_rejects_invalid_csv_quoting_without_printing_a_partial_report(self):
+        script = Path(__file__).with_name("validate_model.py")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "unclosed.csv"
+            with path.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=["country", *FEATURES, TARGET])
+                writer.writeheader()
+                writer.writerows(DataLoadingTests.valid_rows())
+                stream.write('"Unclosed private synthetic value')
+            result = subprocess.run(
+                [sys.executable, str(script), "--data", str(path), "--json"],
+                capture_output=True, text=True, timeout=25,
+            )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("CSV", result.stderr)
+        self.assertNotIn("private synthetic value", result.stderr)
 
     def test_json_cli_reports_the_same_default_holdout_among_all_sensitivity_seeds(self):
         script = Path(__file__).with_name("validate_model.py")
