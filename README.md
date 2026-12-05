@@ -46,6 +46,14 @@ python -m unittest discover -v
 
 Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen. Unterschiede in Gross-/Kleinschreibung, Leerzeichen und Unicode-Darstellung bilden keine zusätzlichen Ländergruppen. Solche Unterschiede ändern auch nicht, welche Länder bei gleicher Startzahl für Training, Validierung und Test ausgewählt werden. Wenn die CSV eine optionale Spalte `iso_code` enthält, prüft das Skript die Zuordnung zwischen dreibuchstabigem Code und normalisiertem Ländernamen. Ein Code mit mehreren Namen oder ein Name mit mehreren Codes stoppt die Validierung, bevor dieselbe Ländergruppe unter zwei Bezeichnungen in getrennten Prüfmengen landen kann. Fehlende Codes und die Platzhalter `NAN`, `UNK` und `XXX` werden ignoriert. Ohne passenden Code müssen unterschiedliche Bezeichnungen weiterhin vorab vereinheitlicht werden.
 
+Für Tabellenexporte mit Semikolon und Dezimalkomma verwende
+`python validate_model.py --data export.csv --csv-style semicolon-comma`.
+Bei Semikolon und Dezimalpunkt wähle `semicolon-dot`. Ohne Option bleibt das
+bisherige Format (Komma als Spaltentrenner, Dezimalpunkt). Wähle das Format
+passend zur Datei. Zahlen mit Tausendertrennzeichen oder gemischten Dezimalzeichen
+werden im Dezimalkomma-Modus als ungültig ausgewiesen und nicht umgedeutet.
+[Microsoft erklärt die Excel-Trennzeichen](https://support.microsoft.com/en-us/excel/get-started/import-or-export-text-txt-or-csv-files).
+
 Wenn die CSV eine Spalte `year` enthält, erwartet die Validierung wie bei der [OWID-Quelle](https://github.com/owid/co2-data#the-complete-our-world-in-data-co2-and-greenhouse-gas-emissions-dataset) eine Beobachtung pro Land und Jahr. Ungültige Jahre oder doppelte Land-Jahr-Paare stoppen die Auswertung mit den betroffenen CSV-Datensatznummern statt Zeilen still zu gewichten oder zu löschen. Eine CSV ohne `year` bleibt möglich; dann entfällt diese Prüfung.
 
 Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.

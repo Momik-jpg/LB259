@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import platform
+import re
 import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -25,9 +26,24 @@ FEATURES = ("population", "gdp", "energy_per_capita", "methane")
 TARGET = "co2"
 RANDOM_STATE = 42
 SENSITIVITY_SEEDS = (17, RANDOM_STATE, 84, 124, 201)
+CSV_STYLES = {
+    "standard": (",", "."),
+    "semicolon-dot": (";", "."),
+    "semicolon-comma": (";", ","),
+}
+DECIMAL_COMMA_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:,[0-9]*)?|,[0-9]+)(?:[eE][+-]?[0-9]+)?")
 # The tree implementation uses float32 features. Keep both data and targets in
 # this conservative magnitude range so squared errors remain representable too.
 MAX_MODEL_MAGNITUDE = float(np.finfo(np.float32).max)
+
+
+def parse_csv_number(value: str, decimal_mark: str) -> float:
+    if decimal_mark == ",":
+        value = value.strip()
+        if not DECIMAL_COMMA_NUMBER.fullmatch(value):
+            raise ValueError("Not a decimal-comma number")
+        value = value.replace(",", ".")
+    return float(value)
 
 
 def normalize_country_label(value: str) -> str:
@@ -51,7 +67,10 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
 
 def load_data_with_quality(
     data_path: Path = DATA_PATH,
+    *,
+    csv_style: str = "standard",
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, InputQuality]:
+    delimiter, decimal_mark = CSV_STYLES[csv_style]
     features: list[list[float]] = []
     targets: list[float] = []
     countries: list[str] = []
@@ -70,7 +89,7 @@ def load_data_with_quality(
                 source_digest.update(line.encode("utf-8"))
                 yield line.removeprefix("\ufeff") if index == 0 else line
 
-        reader = csv.DictReader(source_lines(), strict=True)
+        reader = csv.DictReader(source_lines(), delimiter=delimiter, strict=True)
         required = ("country", *FEATURES, TARGET)
         columns = reader.fieldnames or []
         missing = [column for column in required if column not in columns]
@@ -95,8 +114,8 @@ def load_data_with_quality(
                 missing_country += 1
                 continue
             try:
-                values = [float(row[name]) for name in FEATURES]
-                target = float(row[TARGET])
+                values = [parse_csv_number(row[name], decimal_mark) for name in FEATURES]
+                target = parse_csv_number(row[TARGET], decimal_mark)
             except (KeyError, TypeError, ValueError):
                 invalid_numeric += 1
                 continue
@@ -278,9 +297,13 @@ def main() -> None:
     parser.add_argument("--sensitivity", action="store_true", help="Compare five fixed country splits")
     parser.add_argument("--by-country", action="store_true", help="Show the default split’s test errors by country")
     parser.add_argument("--json", action="store_true", help="Write a machine-readable report to stdout")
+    parser.add_argument(
+        "--csv-style", choices=CSV_STYLES, default="standard",
+        help="Select separators explicitly for spreadsheet exports (default: comma-delimited, decimal dot)"
+    )
     args = parser.parse_args()
     try:
-        x, y, countries, quality = load_data_with_quality(args.data)
+        x, y, countries, quality = load_data_with_quality(args.data, csv_style=args.csv_style)
     except csv.Error as error:
         parser.exit(2, f"CSV structure error: {error}\n")
     except (OSError, ValueError) as error:

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import sklearn
 
-from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, metrics, split_by_country, split_fingerprint
+from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, load_data_with_quality, metrics, split_by_country, split_fingerprint
 
 
 class DataLoadingTests(unittest.TestCase):
@@ -96,6 +96,30 @@ class DataLoadingTests(unittest.TestCase):
                 rows[0]["year"] = bad_year
                 with self.assertRaisesRegex(ValueError, "CSV record 1 has an invalid year"):
                     self.load_rows(rows, include_year=True)
+
+    def test_semicolon_delimited_spreadsheet_exports_use_the_explicit_decimal_mark(self):
+        fields = ["country", *FEATURES, TARGET]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "export.csv"
+            for selected, value in (("semicolon-comma", "1,25E+1"), ("semicolon-dot", "1.25E+1")):
+                with self.subTest(selected=selected):
+                    with path.open("w", encoding="utf-8-sig", newline="") as output:
+                        writer = csv.writer(output, delimiter=";")
+                        writer.writerow(fields)
+                        for index in range(6):
+                            writer.writerow([f"Country; {index}", *([value] * (len(FEATURES) + 1))])
+                        if selected == "semicolon-comma":
+                            writer.writerow(["Ambiguous number", "1.234,50", value, value, value, value])
+                    before = path.read_bytes()
+                    x, y, countries, quality = load_data_with_quality(path, csv_style=selected)
+                    np.testing.assert_array_equal(x, np.full((6, len(FEATURES)), 12.5))
+                    np.testing.assert_array_equal(y, np.full(6, 12.5))
+                    self.assertEqual(countries[0], "Country; 0")
+                    self.assertEqual(quality.invalid_numeric, int(selected == "semicolon-comma"))
+                    self.assertEqual(quality.source_sha256, hashlib.sha256(before).hexdigest())
+                    self.assertEqual(path.read_bytes(), before)
+            with self.assertRaisesRegex(ValueError, "Missing required CSV columns"):
+                load_data(path)
 
     def test_missing_country_rows_do_not_form_a_validation_group(self):
         rows = self.valid_rows()
