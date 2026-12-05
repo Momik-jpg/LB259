@@ -14,11 +14,19 @@ Dieses Schulprojekt untersucht, wie gut sich jährliche CO2-Emissionen aus Bevö
 
 ## Reproduzieren
 
+**Voraussetzung: Python 3.12** (dieselbe Version wie in der CI). Für den reinen Modellvergleich brauchst du weder Jupyter noch eine grafische Oberfläche.
+
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-validate.txt
 python validate_model.py
+```
+
+Für die drei ursprünglichen Notebooks installierst du die Zusatzwerkzeuge in derselben Umgebung:
+
+```powershell
+python -m pip install -r requirements.txt
 jupyter lab
 ```
 
@@ -30,9 +38,9 @@ Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere
 python -m unittest discover -v
 ```
 
-Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen; Leerzeichen am Rand werden entfernt, damit dasselbe Land nicht in mehreren Gruppen landet. Die CI führt die Tests vor dem Modellvergleich aus und führt die drei ursprünglichen Notebooks ohne Benutzeroberfläche aus.
+Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen; Leerzeichen am Rand werden entfernt, damit dasselbe Land nicht in mehreren Gruppen landet. Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.
 
-Unter Linux und macOS wird die virtuelle Umgebung mit `source .venv/bin/activate` aktiviert. Die übrigen Python-Befehle bleiben gleich.
+Unter Linux und macOS: `python3.12 -m venv .venv` und `source .venv/bin/activate`. Die übrigen Python-Befehle bleiben gleich.
 
 ## Ergebnisse
 

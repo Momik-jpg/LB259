@@ -1,4 +1,3 @@
-numpy==2.0.2
+-r requirements-validate.txt
 matplotlib==3.9.4
-scikit-learn==1.6.1
 jupyterlab>=4.2,<5
