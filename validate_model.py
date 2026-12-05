@@ -83,17 +83,28 @@ def load_data_with_quality(
     records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
     source_digest = hashlib.sha256()
+    physical_line = 0
+
+    def located_csv_error(error: csv.Error) -> csv.Error:
+        # A single CSV record can span several lines. Report where the parser
+        # detected the fault, rather than treating the record index as a line.
+        return csv.Error(f"near physical line {physical_line}: {error}")
+
     with data_path.open(encoding="utf-8", newline="") as source:
         def source_lines():
+            nonlocal physical_line
             # Retain the exact UTF-8 bytes (BOM and line endings included) in
             # the digest, but do not pass a leading BOM to the CSV parser.
-            for index, line in enumerate(source):
+            for physical_line, line in enumerate(source, start=1):
                 source_digest.update(line.encode("utf-8"))
-                yield line.removeprefix("\ufeff") if index == 0 else line
+                yield line.removeprefix("\ufeff") if physical_line == 1 else line
 
         reader = csv.DictReader(source_lines(), delimiter=delimiter, strict=True)
         required = ("country", *FEATURES, TARGET)
-        columns = reader.fieldnames or []
+        try:
+            columns = reader.fieldnames or []
+        except csv.Error as error:
+            raise located_csv_error(error) from error
         missing = [column for column in required if column not in columns]
         if missing:
             raise ValueError(f"Missing required CSV columns: {', '.join(missing)}")
@@ -104,7 +115,14 @@ def load_data_with_quality(
             if columns.count(column) > 1:
                 raise ValueError(f"Duplicate CSV column: {column}")
         has_year = "year" in columns
-        for row in reader:
+
+        def rows_with_location():
+            try:
+                yield from reader
+            except csv.Error as error:
+                raise located_csv_error(error) from error
+
+        for row in rows_with_location():
             records_read += 1
             # DictReader puts excess fields under None and fills absent
             # fields with None. Neither is the same as an empty CSV cell.

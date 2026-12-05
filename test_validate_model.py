@@ -384,6 +384,27 @@ class ReportTests(unittest.TestCase):
         self.assertIn("CSV", result.stderr)
         self.assertNotIn("private synthetic value", result.stderr)
 
+    def test_cli_csv_errors_report_the_physical_line_not_the_record_number(self):
+        header = ",".join(("country", *FEATURES, TARGET))
+        cases = {
+            "multiline-body": (header + '\r\n"Country\r\nOne",1,2,3,4,5\r\n"Unclosed\r\nvalue', 5),
+            "invalid-header": ('"country"x,' + header, 1),
+        }
+        script = Path(__file__).with_name("validate_model.py")
+        for name, (payload, physical_line) in cases.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "input.csv"
+                path.write_bytes(payload.encode("utf-8"))
+                result = subprocess.run(
+                    [sys.executable, str(script), "--data", str(path), "--json"],
+                    capture_output=True, encoding="utf-8", timeout=25,
+                )
+                self.assertEqual(2, result.returncode)
+                self.assertEqual("", result.stdout)
+                self.assertIn(f"physical line {physical_line}:", result.stderr)
+                self.assertNotIn(str(path), result.stderr)
+                self.assertNotIn("Unclosed", result.stderr)
+
     def test_json_cli_reports_the_same_default_holdout_among_all_sensitivity_seeds(self):
         script = Path(__file__).with_name("validate_model.py")
         result = subprocess.run(
