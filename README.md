@@ -10,7 +10,7 @@ Dieses Schulprojekt untersucht, wie gut sich jährliche CO2-Emissionen aus Bevö
 - `model.ipynb`: ursprünglicher Modellvergleich der Abgabe
 - `evaluation.ipynb`: ursprüngliche Auswertung und Visualisierungen
 - `validate_model.py`: strengere, gruppierte Validierung auf unbekannten Ländern
-- `data/co2_clean_1000.csv`: bereinigtes Demo-Sample mit 1'000 Zeilen
+- [Versioniertes Demo-Sample](data/co2_clean_1000.csv): 1'000 Zeilen aus 22 Ländern, 1965–2022
 
 ## Reproduzieren
 
@@ -22,17 +22,30 @@ python validate_model.py
 jupyter lab
 ```
 
+Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere CSV mit den Spalten `country`, `population`, `gdp`, `energy_per_capita`, `methane` und `co2` prüfen. Fehlende Pflichtspalten werden namentlich gemeldet. Ohne `--data` wird nur das versionierte Sample verwendet; der Modelllauf lädt keine Daten aus dem Netz.
+
 ## Automatisierte Prüfungen
 
 ```shell
 python -m unittest discover -v
 ```
 
-Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen; Leerzeichen am Rand werden entfernt, damit dasselbe Land nicht in mehreren Gruppen landet. Die CI führt die Tests vor dem Modellvergleich aus.
+Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen; Leerzeichen am Rand werden entfernt, damit dasselbe Land nicht in mehreren Gruppen landet. Die CI führt die Tests vor dem Modellvergleich aus und führt die drei ursprünglichen Notebooks ohne Benutzeroberfläche aus.
 
 Unter Linux und macOS wird die virtuelle Umgebung mit `source .venv/bin/activate` aktiviert. Die übrigen Python-Befehle bleiben gleich.
 
 ## Ergebnisse
+
+### Gruppierte Validierung mit 22 Ländern
+
+Der Entscheidungsbaum mit Tiefe 6 hatte den kleinsten MAE auf der Validierungsgruppe (4 Länder). Nach der Modellwahl wurden Baum und Median-Baseline nur mit den Trainings- und Validierungsdaten trainiert. Die Schlussbewertung auf 6 bisher unbekannten Ländern (256 Zeilen) ergibt:
+
+| Modell | MAE je Zeile | MAE mit gleicher Gewichtung je Land | RMSE | R² |
+| --- | ---: | ---: | ---: | ---: |
+| Entscheidungsbaum, Tiefe 6 | 16,698 | 15,143 | 25,394 | 0,687 |
+| Konstanter Median | 41,993 | 39,683 | 46,422 | −0,045 |
+
+Fehlerwerte sind in der Einheit des Zielfelds `co2` angegeben. Das Ergebnis gehört zu diesem Sample und diesem Gruppensplit. Die beiden Grafiken darunter stammen aus den ursprünglichen Notebooks, nicht aus diesem Holdout.
 
 ### Zusammenhang zwischen BIP und CO₂
 
@@ -60,7 +73,7 @@ Das mitgelieferte Demo-Sample enthält nur 1'000 alphabetisch ausgewählte Zeile
 
 ## Daten und Lizenz
 
-- Quelle: Our World in Data, `owid/co2-data`
+- Quelle: [Our World in Data, `owid/co2-data`](https://github.com/owid/co2-data). Die genaue ursprüngliche OWID-Version des Samples ist nicht dokumentiert. Die heutige OWID-Datenausgabe ist kein Ersatz für das versionierte Sample; OWID weist auf eine Änderung der Energiedefinition hin.
 - Datensatz-Lizenz: Die einzelnen Datenfelder können Bedingungen ihrer jeweiligen Originalquellen unterliegen. Für eine Weiterveröffentlichung müssen die Angaben im OWID-Codebook geprüft werden.
 - Personenbezogene Daten: keine; die Zeilen beschreiben Länder und Jahre.
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from validate_model import FEATURES, TARGET, load_data, split_by_country
+from validate_model import FEATURES, TARGET, country_mean_absolute_error, load_data, split_by_country
 
 
 class DataLoadingTests(unittest.TestCase):
@@ -53,8 +53,15 @@ class DataLoadingTests(unittest.TestCase):
 
     def test_missing_country_column_has_a_clear_validation_error(self):
         rows = [{key: value for key, value in row.items() if key != "country"} for row in self.valid_rows()]
-        with self.assertRaisesRegex(ValueError, "At least six countries"):
+        with self.assertRaisesRegex(ValueError, "Missing required CSV columns: country"):
             self.load_rows(rows, include_country=False)
+
+    def test_reports_all_missing_headers_before_reading_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.csv"
+            path.write_text("country,co2\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Missing required CSV columns: population, gdp, energy_per_capita, methane"):
+                load_data(path)
 
     def test_invalid_and_non_finite_numbers_are_excluded(self):
         rows = self.valid_rows()
@@ -81,6 +88,14 @@ class CountrySplitTests(unittest.TestCase):
             np.testing.assert_array_equal(first[i], second[i])
             for j in range(i + 1, 3):
                 self.assertTrue(country_sets[i].isdisjoint(country_sets[j]))
+
+
+class CountryMetricsTests(unittest.TestCase):
+    def test_country_mean_does_not_overweight_a_country_with_more_rows(self):
+        expected = np.array([10., 0., 0., 0.])
+        predicted = np.zeros(4)
+        countries = np.array(["A", "B", "B", "B"])
+        self.assertEqual(country_mean_absolute_error(expected, predicted, countries), 5.0)
 
 
 if __name__ == "__main__":

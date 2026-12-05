@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import argparse
 import csv
 from pathlib import Path
 
 import numpy as np
+from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import GroupShuffleSplit
@@ -24,7 +26,12 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
     countries: list[str] = []
 
     with data_path.open(encoding="utf-8-sig", newline="") as source:
-        for row in csv.DictReader(source):
+        reader = csv.DictReader(source)
+        required = ("country", *FEATURES, TARGET)
+        missing = [column for column in required if column not in (reader.fieldnames or ())]
+        if missing:
+            raise ValueError(f"Missing required CSV columns: {', '.join(missing)}")
+        for row in reader:
             country = (row.get("country") or "").strip()
             if not country:
                 continue
@@ -79,8 +86,24 @@ def metrics(expected: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
     }
 
 
+def country_mean_absolute_error(
+    expected: np.ndarray, predicted: np.ndarray, countries: np.ndarray
+) -> float:
+    # Weight each held-out country equally, regardless of its number of years.
+    return float(np.mean([
+        mean_absolute_error(expected[countries == country], predicted[countries == country])
+        for country in np.unique(countries)
+    ]))
+
+
 def main() -> None:
-    x, y, countries = load_data()
+    parser = argparse.ArgumentParser(description="Validate CO2 models on held-out countries.")
+    parser.add_argument("--data", type=Path, default=DATA_PATH, help="Input CSV (default: bundled demo sample)")
+    args = parser.parse_args()
+    try:
+        x, y, countries = load_data(args.data)
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"Input error: {error}\n")
     train, validation, test = split_by_country(countries)
     models = candidates()
 
@@ -95,12 +118,18 @@ def main() -> None:
     selected = models[selected_name]
     development = np.concatenate((train, validation))
     selected.fit(x[development], y[development])
-    final_metrics = metrics(y[test], selected.predict(x[test]))
+    baseline = DummyRegressor(strategy="median").fit(x[development], y[development])
 
     print(f"\nselected model: {selected_name}")
+    for label, indices in (("train", train), ("validation", validation), ("test", test)):
+        print(f"{label} split: {len(indices)} rows, {len(set(countries[indices]))} countries")
     print(f"held-out countries: {', '.join(sorted(set(countries[test])))}")
-    for name, value in final_metrics.items():
-        print(f"test {name}: {value:.3f}")
+    for label, model in (("selected", selected), ("median baseline", baseline)):
+        predicted = model.predict(x[test])
+        final_metrics = metrics(y[test], predicted)
+        final_metrics["country-average MAE"] = country_mean_absolute_error(y[test], predicted, countries[test])
+        for name, value in final_metrics.items():
+            print(f"{label} test {name}: {value:.3f}")
 
 
 if __name__ == "__main__":
