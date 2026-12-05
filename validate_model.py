@@ -24,6 +24,10 @@ RANDOM_STATE = 42
 SENSITIVITY_SEEDS = (17, RANDOM_STATE, 84, 124, 201)
 
 
+def normalize_country_label(value: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", value).split())
+
+
 def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     features: list[list[float]] = []
     targets: list[float] = []
@@ -41,7 +45,7 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
         if duplicates:
             raise ValueError(f"Duplicate required CSV columns: {', '.join(duplicates)}")
         for row in reader:
-            country = " ".join(unicodedata.normalize("NFKC", row.get("country") or "").split())
+            country = normalize_country_label(row.get("country") or "")
             if not country:
                 continue
             try:
@@ -61,12 +65,15 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
 
 
 def split_by_country(groups: np.ndarray, seed: int = RANDOM_STATE) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    all_indices = np.arange(len(groups))
+    # GroupShuffleSplit orders unique group labels before applying the seed.
+    # Keep the report's readable spelling out of that ordering.
+    keys = np.array([normalize_country_label(group).casefold() for group in groups])
+    all_indices = np.arange(len(keys))
     outer = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
-    development, test = next(outer.split(all_indices, groups=groups))
+    development, test = next(outer.split(all_indices, groups=keys))
 
     inner = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
-    train_local, validation_local = next(inner.split(development, groups=groups[development]))
+    train_local, validation_local = next(inner.split(development, groups=keys[development]))
     return development[train_local], development[validation_local], test
 
 

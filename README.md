@@ -40,7 +40,7 @@ Mit `python validate_model.py --sensitivity --json` lassen sich dieselben Result
 python -m unittest discover -v
 ```
 
-Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen. Unterschiede in Gross-/Kleinschreibung, Leerzeichen und Unicode-Darstellung bilden keine zusätzlichen Ländergruppen. Inhaltlich verschiedene Bezeichnungen wie ISO-Codes und ausgeschriebene Namen müssen zuvor vereinheitlicht werden. Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.
+Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen. Unterschiede in Gross-/Kleinschreibung, Leerzeichen und Unicode-Darstellung bilden keine zusätzlichen Ländergruppen. Solche Unterschiede ändern auch nicht, welche Länder bei gleicher Startzahl für Training, Validierung und Test ausgewählt werden. Inhaltlich verschiedene Bezeichnungen wie ISO-Codes und ausgeschriebene Namen müssen zuvor vereinheitlicht werden. Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.
 
 Unter Linux und macOS: `python3.12 -m venv .venv` und `source .venv/bin/activate`. Die übrigen Python-Befehle bleiben gleich.
 

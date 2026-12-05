@@ -114,6 +114,17 @@ class CountrySplitTests(unittest.TestCase):
                 self.assertTrue(country_sets[i].isdisjoint(country_sets[j]))
 
 
+    def test_display_spelling_does_not_change_seeded_country_membership(self):
+        groups = np.repeat(["Alba", "Bolivia", "Canada", "Denmark", "Ecuador", "France",
+                            "Ghana", "Hungary", "India", "Japan", "Kenya", "Latvia"], 4)
+        renamed = np.array([
+            {"Bolivia": "bolivia", "Canada": "ＣＡＮＡＤＡ", "Ecuador": " ecuador "}.get(group, group)
+            for group in groups
+        ])
+        for seed in (17, 42, 84):
+            for original, changed in zip(split_by_country(groups, seed), split_by_country(renamed, seed)):
+                np.testing.assert_array_equal(original, changed)
+
     def test_alt_seed_produces_distinct_and_reproducible_country_holdouts(self):
         groups = np.repeat([f"Country {index}" for index in range(12)], 6)
         default_test_groups = set(groups[split_by_country(groups)[2]])
