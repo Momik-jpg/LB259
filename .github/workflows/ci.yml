@@ -25,12 +25,16 @@ jobs:
       - run: python -m pip install -r requirements-validate.txt
       - run: python -m unittest discover -v
       - run: python validate_model.py --sensitivity
-      - name: Export the exact bundled-sample report
-        run: python validate_model.py --sensitivity --json > "$RUNNER_TEMP/country-holdout.json"
+      - name: Export bundled-sample reports for both selection metrics
+        run: |
+          python validate_model.py --sensitivity --json > "$RUNNER_TEMP/country-holdout.json"
+          python validate_model.py --sensitivity --json --selection-metric country-mae > "$RUNNER_TEMP/country-holdout-equal-country.json"
       - uses: actions/upload-artifact@v4
         with:
           name: co2-country-holdout
-          path: ${{ runner.temp }}/country-holdout.json
+          path: |
+            ${{ runner.temp }}/country-holdout.json
+            ${{ runner.temp }}/country-holdout-equal-country.json
           if-no-files-found: error
           retention-days: 14
       - run: python -m pip install -r requirements.txt

@@ -295,14 +295,27 @@ class HoldoutResult:
     baseline_metrics: dict[str, float | None]
 
 
-def evaluate_holdout(x: np.ndarray, y: np.ndarray, countries: np.ndarray, seed: int = RANDOM_STATE) -> HoldoutResult:
+def evaluate_holdout(
+    x: np.ndarray,
+    y: np.ndarray,
+    countries: np.ndarray,
+    seed: int = RANDOM_STATE,
+    *,
+    selection_metric: str = "row-mae",
+) -> HoldoutResult:
+    if selection_metric not in ("row-mae", "country-mae"):
+        raise ValueError("Unknown model selection metric")
     train, validation, test = split_by_country(countries, seed)
     models = candidates(seed)
     validation_scores: dict[str, float] = {}
 
     for name, model in models.items():
         model.fit(x[train], y[train])
-        validation_scores[name] = mean_absolute_error(y[validation], model.predict(x[validation]))
+        predicted = model.predict(x[validation])
+        if selection_metric == "country-mae":
+            validation_scores[name] = country_mean_absolute_error(y[validation], predicted, countries[validation])
+        else:
+            validation_scores[name] = mean_absolute_error(y[validation], predicted)
 
     selected_name = min(validation_scores, key=validation_scores.get)
     development = np.concatenate((train, validation))
@@ -333,6 +346,10 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=DATA_PATH, help="Input CSV (default: bundled demo sample)")
     parser.add_argument("--sensitivity", action="store_true", help="Compare five fixed country splits")
     parser.add_argument("--by-country", action="store_true", help="Show the default split’s test errors by country")
+    parser.add_argument(
+        "--selection-metric", choices=("row-mae", "country-mae"), default="row-mae",
+        help="Weight each validation row (default) or each validation country equally for model selection",
+    )
     parser.add_argument("--json", action="store_true", help="Write a machine-readable report to stdout")
     parser.add_argument(
         "--csv-style", choices=CSV_STYLES, default="standard",
@@ -346,9 +363,12 @@ def main() -> None:
     except (OSError, ValueError) as error:
         parser.exit(2, f"Input error: {error}\n")
 
-    report = evaluate_holdout(x, y, countries)
+    def evaluate(seed: int) -> HoldoutResult:
+        return evaluate_holdout(x, y, countries, seed, selection_metric=args.selection_metric)
+
+    report = evaluate(RANDOM_STATE)
     sensitivity = [
-        (seed, report if seed == RANDOM_STATE else evaluate_holdout(x, y, countries, seed))
+        (seed, report if seed == RANDOM_STATE else evaluate(seed))
         for seed in SENSITIVITY_SEEDS
     ] if args.sensitivity else []
     if args.json:
@@ -365,6 +385,8 @@ def main() -> None:
             "default_holdout": {"seed": RANDOM_STATE, **asdict(report)},
             "sensitivity": [{"seed": seed, **asdict(result)} for seed, result in sensitivity],
         }
+        if args.selection_metric != "row-mae":
+            payload["selection_metric"] = args.selection_metric
         print(json.dumps(payload, indent=2, allow_nan=False))
         return
 
@@ -372,8 +394,12 @@ def main() -> None:
     print(f"CSV records used: {quality.records_used}/{quality.records_read}"
           f" (missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric},"
           f" wrong field count: {quality.invalid_row_shape})")
+    score_label = "MAE"
+    if args.selection_metric == "country-mae":
+        score_label = "country-average MAE"
+        print("Model selection weights each validation country equally.")
     for name, score in report.validation_scores.items():
-        print(f"validation {name:>12}: MAE={score:.3f}")
+        print(f"validation {name:>12}: {score_label}={score:.3f}")
 
     print(f"\nselected model: {report.selected_model}")
     for label, (rows, country_count) in zip(("train", "validation", "test"), report.splits):

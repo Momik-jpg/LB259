@@ -38,6 +38,8 @@ Der JSON-Report nennt ausserdem die Python-, NumPy- und scikit-learn-Versionen. 
 
 Mit `python validate_model.py --by-country` zeigt der Textbericht für den Standardsplit die Testzeilen und den MAE pro Land für Modell und Median. JSON enthält diese Aufschlüsselung für jeden berechneten Split. Am einfachen Mittel der Länder-MAE erkennt man den Fehler bei gleicher Gewichtung je Land; der Gesamt-MAE gewichtet nach der Anzahl Testzeilen. Aufgeschlüsselt werden nur die Testländer, nicht die Trainingsdaten.
 
+Standardmässig wählt der zeilengewichtete Validierungs-MAE das Modell. Mit `python validate_model.py --selection-metric country-mae --sensitivity` haben alle Länder der Validierungsgruppe bei der Modellwahl dasselbe Gewicht, auch wenn sie unterschiedlich viele Jahre abdecken. Trainings-, Validierungs- und Testgruppen bleiben gleich; die Testdaten entscheiden nicht über das Modell. Der JSON-Bericht kennzeichnet die alternative Wahl mit `"selection_metric": "country-mae"`; fehlt das Feld, gilt der bisherige Zeilen-MAE.
+
 ## Automatisierte Prüfungen
 
 ```shell

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import numpy as np
@@ -459,6 +460,56 @@ class CountryMetricsTests(unittest.TestCase):
         predicted = np.zeros(4)
         countries = np.array(["A", "B", "B", "B"])
         self.assertEqual(country_mean_absolute_error(expected, predicted, countries), 5.0)
+
+
+
+class SelectionMetricTests(unittest.TestCase):
+    def test_selection_can_give_each_validation_country_equal_weight(self):
+        class FixedModel:
+            def __init__(self, equal_countries):
+                self.equal_countries = equal_countries
+
+            def fit(self, x, y):
+                return self
+
+            def predict(self, x):
+                if self.equal_countries:
+                    return np.where(x[:, 0] == 0, 4.0, 10.0)
+                return np.zeros(len(x))
+
+        x = np.array([[0], [0], [0], [0], [1], [0], [1]])
+        y = np.array([0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 10.0])
+        names = np.array(["Training", "Many", "Many", "Many", "One", "Test X", "Test Y"])
+        split = (np.array([0]), np.array([1, 2, 3, 4]), np.array([5, 6]))
+        candidates = {"better-per-row": FixedModel(False), "better-per-country": FixedModel(True)}
+
+        with patch("validate_model.split_by_country", return_value=split):
+            with patch("validate_model.candidates", return_value=candidates):
+                rows = evaluate_holdout(x, y, names)
+                countries = evaluate_holdout(x, y, names, selection_metric="country-mae")
+
+        self.assertEqual(rows.selected_model, "better-per-row")
+        self.assertEqual(rows.validation_scores, {"better-per-row": 2.5, "better-per-country": 3.0})
+        self.assertEqual(countries.selected_model, "better-per-country")
+        self.assertEqual(countries.validation_scores, {"better-per-row": 5.0, "better-per-country": 2.0})
+        self.assertEqual(rows.split_sha256, countries.split_sha256)
+
+    def test_cli_declares_opt_in_metric_without_changing_the_partitions(self):
+        script = Path(__file__).with_name("validate_model.py")
+        command = [sys.executable, str(script), "--json", "--sensitivity"]
+        default = subprocess.check_output(command, text=True)
+        explicit_rows = subprocess.check_output(command + ["--selection-metric", "row-mae"], text=True)
+        self.assertEqual(explicit_rows, default)
+        country = json.loads(subprocess.check_output(
+            command + ["--selection-metric", "country-mae"], text=True
+        ))
+        rows = json.loads(default)
+        self.assertEqual(country["selection_metric"], "country-mae")
+        self.assertEqual(country["input_quality"], rows["input_quality"])
+        self.assertEqual(
+            [x["split_sha256"] for x in country["sensitivity"]],
+            [x["split_sha256"] for x in rows["sensitivity"]],
+        )
 
 
 if __name__ == "__main__":
