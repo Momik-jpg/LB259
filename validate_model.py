@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import platform
 import re
 import unicodedata
@@ -35,6 +36,7 @@ DECIMAL_COMMA_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:,[0-9]*)?|,[0-9]+)(?:[eE][+
 # The tree implementation uses float32 features. Keep both data and targets in
 # this conservative magnitude range so squared errors remain representable too.
 MAX_MODEL_MAGNITUDE = float(np.finfo(np.float32).max)
+MIN_NORMAL_SQUARE_ROOT = math.sqrt(np.finfo(np.float64).tiny)
 
 
 def parse_csv_number(value: str, decimal_mark: str) -> float:
@@ -190,13 +192,48 @@ def candidates(seed: int = RANDOM_STATE) -> dict[str, object]:
     }
 
 
+def scaled_r2(offsets: np.ndarray, errors: np.ndarray, spread: float, error_scale: float) -> float | None:
+    if error_scale == 0:
+        return 1.0
+
+    targets = offsets / spread
+    unit_error = float(np.mean(np.square(errors / error_scale)))
+    unit_variance = float(np.var(targets))
+    # The scale ratio itself may overflow even though the normalized arrays
+    # are well-conditioned. Keep that intermediate in log space.
+    log_ratio = 2 * (math.log(error_scale) - math.log(spread)) + math.log(unit_error) - math.log(unit_variance)
+    try:
+        return 1.0 - math.exp(log_ratio)
+    except OverflowError:
+        return None
+
+
 def metrics(expected: np.ndarray, predicted: np.ndarray) -> dict[str, float | None]:
-    # R² divides by target variance. A constant or single-row holdout has
-    # no meaningful R², even when every prediction matches exactly.
-    r2 = r2_score(expected, predicted) if expected.size >= 2 and np.any(expected != expected[0]) else None
+    errors = expected.astype(np.float64, copy=False) - predicted
+    error_scale = float(np.max(np.abs(errors)))
+    if 0 < error_scale <= MIN_NORMAL_SQUARE_ROOT:
+        rmse = error_scale * math.sqrt(float(np.mean(np.square(errors / error_scale))))
+    else:
+        rmse = mean_squared_error(expected, predicted) ** 0.5
+
+    # A constant or single-row holdout has no meaningful R². For distinct
+    # values at very small scales, normalize before squaring to avoid an
+    # underflow being misreported as a perfect score or zero variance.
+    r2 = None
+    if expected.size >= 2:
+        offsets = expected.astype(np.float64, copy=False) - expected[0]
+        spread = float(np.max(np.abs(offsets)))
+        if 0 < spread <= MIN_NORMAL_SQUARE_ROOT:
+            r2 = scaled_r2(offsets, errors, spread, error_scale)
+        elif spread > 0:
+            with np.errstate(over="ignore"):
+                candidate = r2_score(expected, predicted)
+            if math.isfinite(candidate):
+                r2 = candidate
+
     return {
         "MAE": mean_absolute_error(expected, predicted),
-        "RMSE": mean_squared_error(expected, predicted) ** 0.5,
+        "RMSE": rmse,
         "R2": r2,
     }
 

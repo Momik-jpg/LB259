@@ -94,7 +94,7 @@ Die ursprünglichen Notebooks verwenden einen zufälligen Zeilen-Split. Das ist 
 3. einmalige Schlussbewertung auf vollständig unbekannten Ländern
 
 Als Modelle werden eine lineare Regression und Entscheidungsbäume mit mehreren Tiefen verglichen. Bewertet wird mit MAE, RMSE und R².
-Bei konstanten Zielwerten oder weniger als zwei Testzeilen ist R² nicht definiert. Der Bericht zeigt dafür «n/a» bzw. `null` im JSON, während MAE und RMSE weiterhin berechnet werden.
+Bei konstanten Zielwerten oder weniger als zwei Testzeilen ist R² nicht definiert. Wenn der Wert ausserhalb des darstellbaren Zahlenbereichs liegt, wird er ebenfalls als nicht verfügbar ausgewiesen. Sehr kleine, aber unterschiedliche Zielwerte werden vor dem Quadrieren skaliert. Der Bericht zeigt dafür «n/a» bzw. `null` im JSON, während MAE und RMSE weiterhin berechnet werden.
 
 ## Grenzen
 

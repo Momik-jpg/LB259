@@ -403,6 +403,21 @@ class ReportTests(unittest.TestCase):
 
 
 class CountryMetricsTests(unittest.TestCase):
+    def test_small_distinct_targets_do_not_get_perfect_metrics_from_underflow(self):
+        unit = 1e-180
+        expected = np.array([unit, 2 * unit])
+        predictions = np.zeros(2)
+        result = metrics(expected, predictions)
+        self.assertAlmostEqual(result["RMSE"] / unit, np.sqrt(2.5), places=12)
+        self.assertAlmostEqual(result["R2"], -9.0, places=10)
+        self.assertEqual(metrics(expected, expected)["R2"], 1.0)
+
+    def test_r2_outside_float_range_is_reported_as_undefined(self):
+        expected = np.array([1e-180, 2e-180])
+        result = metrics(expected, np.array([100.0, 100.0]))
+        self.assertEqual(result["RMSE"], 100.0)
+        self.assertIsNone(result["R2"])
+
     def test_r2_only_exists_for_a_non_constant_holdout(self):
         for expected, predicted in (([3], [3]), ([3, 3], [3, 4]), ([3, 3], [3, 3])):
             with self.subTest(expected=expected, predicted=predicted):
