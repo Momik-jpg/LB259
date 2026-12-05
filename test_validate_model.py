@@ -15,12 +15,14 @@ from validate_model import FEATURES, TARGET, country_mean_absolute_error, evalua
 
 
 class DataLoadingTests(unittest.TestCase):
-    def load_rows(self, rows, include_country=True, encoding="utf-8"):
+    def load_rows(self, rows, include_country=True, encoding="utf-8", include_iso=False):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.csv"
             fields = [*FEATURES, TARGET]
             if include_country:
                 fields.insert(0, "country")
+            if include_iso:
+                fields.insert(1, "iso_code")
             with path.open("w", encoding=encoding, newline="") as output:
                 writer = csv.DictWriter(output, fieldnames=fields)
                 writer.writeheader()
@@ -33,6 +35,36 @@ class DataLoadingTests(unittest.TestCase):
             {"country": f"Country {index}", **{name: index + 1 for name in FEATURES}, TARGET: index + 2}
             for index in range(6)
         ]
+
+    def test_same_iso_cannot_form_two_heldout_groups(self):
+        rows = self.valid_rows()
+        rows[0].update(country="Germany", iso_code="DEU")
+        rows.append({**rows[0], "country": "Deutschland", "iso_code": " deu "})
+        with self.assertRaisesRegex(ValueError, "Same ISO code has multiple country labels"):
+            self.load_rows(rows, include_iso=True)
+
+    def test_single_country_label_cannot_merge_multiple_iso_codes(self):
+        rows = self.valid_rows()
+        rows[0].update(country="Sample Republic", iso_code="DEU")
+        rows.append({**rows[0], "country": " sample republic ", "iso_code": "bel"})
+        with self.assertRaisesRegex(ValueError, "Same country label has multiple ISO codes"):
+            self.load_rows(rows, include_iso=True)
+
+    def test_compatible_iso_spelling_and_missing_codes_remain_in_input(self):
+        rows = self.valid_rows()
+        rows[0].update(country="Belgium", iso_code="BEL")
+        rows.append({**rows[0], "country": " BELGIUM ", "iso_code": " ｂｅｌ "})
+        rows.append({**rows[0], "country": "Belgium", "iso_code": ""})
+        x, _, countries = self.load_rows(rows, include_iso=True)
+        self.assertEqual(len(x), 8)
+        self.assertEqual(3, list(countries).count("Belgium"))
+
+    def test_duplicate_optional_iso_header_is_not_ambiguous(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ambiguous.csv"
+            path.write_text("country,iso_code,iso_code,population,gdp,energy_per_capita,methane,co2\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate CSV column: iso_code"):
+                load_data(path)
 
     def test_missing_country_rows_do_not_form_a_validation_group(self):
         rows = self.valid_rows()

@@ -53,6 +53,8 @@ def load_data_with_quality(
     targets: list[float] = []
     countries: list[str] = []
     country_labels: dict[str, str] = {}
+    country_by_iso: dict[str, str] = {}
+    iso_by_country: dict[str, str] = {}
     records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
     source_digest = hashlib.sha256()
@@ -73,6 +75,8 @@ def load_data_with_quality(
         duplicates = [column for column in required if columns.count(column) > 1]
         if duplicates:
             raise ValueError(f"Duplicate required CSV columns: {', '.join(duplicates)}")
+        if columns.count("iso_code") > 1:
+            raise ValueError("Duplicate CSV column: iso_code")
         for row in reader:
             records_read += 1
             # DictReader puts excess fields under None and fills absent
@@ -93,9 +97,18 @@ def load_data_with_quality(
             if not np.isfinite(values).all() or not np.isfinite(target):
                 invalid_numeric += 1
                 continue
+            key = country.casefold()
+            code = normalize_country_label(row.get("iso_code") or "").upper()
+            # A code can reveal aliases hidden by label-only splitting. Do not
+            # translate labels or change the existing split when mapping is consistent.
+            if len(code) == 3 and code.isascii() and code.isalpha() and code not in {"NAN", "UNK", "XXX"}:
+                if country_by_iso.setdefault(code, key) != key:
+                    raise ValueError("Same ISO code has multiple country labels. Standardize them before validation.")
+                if iso_by_country.setdefault(key, code) != code:
+                    raise ValueError("Same country label has multiple ISO codes. Resolve them before validation.")
             features.append(values)
             targets.append(target)
-            countries.append(country_labels.setdefault(country.casefold(), country))
+            countries.append(country_labels.setdefault(key, country))
 
     if len(set(countries)) < 6:
         raise ValueError("At least six countries are required for grouped validation.")
