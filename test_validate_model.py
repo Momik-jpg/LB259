@@ -163,6 +163,41 @@ class CountrySplitTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_country_breakdown_aggregates_to_claimed_metrics_on_every_holdout(self):
+        script = Path(__file__).with_name("validate_model.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "--sensitivity", "--json"],
+            check=True, capture_output=True, encoding="utf-8", timeout=25,
+        )
+        report = json.loads(result.stdout)
+        for holdout in (report["default_holdout"], *report["sensitivity"]):
+            rows = holdout["country_errors"]
+            self.assertEqual([row["country"] for row in rows], holdout["test_countries"])
+            self.assertEqual(sum(row["rows"] for row in rows), holdout["splits"][2][0])
+            self.assertTrue(all(row["rows"] > 0 for row in rows))
+            for column, metrics_key in (("selected_mae", "selected_metrics"), ("baseline_mae", "baseline_metrics")):
+                self.assertAlmostEqual(
+                    sum(row[column] for row in rows) / len(rows),
+                    holdout[metrics_key]["country-average MAE"],
+                )
+                self.assertAlmostEqual(
+                    sum(row[column] * row["rows"] for row in rows) / sum(row["rows"] for row in rows),
+                    holdout[metrics_key]["MAE"],
+                )
+
+    def test_country_breakdown_is_opt_in_for_human_readable_output(self):
+        script = Path(__file__).with_name("validate_model.py")
+        def run(*flags):
+            return subprocess.run(
+                [sys.executable, str(script), *flags],
+                check=True, capture_output=True, encoding="utf-8", timeout=25,
+            ).stdout
+        plain = run()
+        detailed = run("--by-country")
+        self.assertNotIn("country | test rows | selected MAE | baseline MAE", plain)
+        self.assertTrue(detailed.startswith(plain))
+        self.assertIn("country | test rows | selected MAE | baseline MAE", detailed)
+
     def test_json_counts_each_excluded_row_once_without_leaking_values(self):
         rows = DataLoadingTests.valid_rows()
         rows[0]["country"] = "Country\r\n0"  # Exercise CSV quoting and raw record endings.

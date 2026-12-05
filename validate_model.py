@@ -169,12 +169,36 @@ def split_fingerprint(train: np.ndarray, validation: np.ndarray, test: np.ndarra
 
 
 @dataclass(frozen=True)
+class CountryError:
+    country: str
+    rows: int
+    selected_mae: float
+    baseline_mae: float
+
+
+def country_errors(
+    expected: np.ndarray, selected: np.ndarray, baseline: np.ndarray, countries: np.ndarray
+) -> tuple[CountryError, ...]:
+    result = []
+    for country in np.unique(countries):
+        rows = countries == country
+        result.append(CountryError(
+            country=str(country),
+            rows=int(np.count_nonzero(rows)),
+            selected_mae=float(mean_absolute_error(expected[rows], selected[rows])),
+            baseline_mae=float(mean_absolute_error(expected[rows], baseline[rows])),
+        ))
+    return tuple(result)
+
+
+@dataclass(frozen=True)
 class HoldoutResult:
     selected_model: str
     validation_scores: dict[str, float]
     splits: tuple[tuple[int, int], ...]
     test_countries: tuple[str, ...]
     split_sha256: str
+    country_errors: tuple[CountryError, ...]
     selected_metrics: dict[str, float | None]
     baseline_metrics: dict[str, float | None]
 
@@ -198,14 +222,17 @@ def evaluate_holdout(x: np.ndarray, y: np.ndarray, countries: np.ndarray, seed: 
         result["country-average MAE"] = country_mean_absolute_error(y[test], predictions, countries[test])
         return result
 
+    selected_predictions = selected.predict(x[test])
+    baseline_predictions = baseline.predict(x[test])
     return HoldoutResult(
         selected_model=selected_name,
         validation_scores=validation_scores,
         splits=tuple((len(indices), len(set(countries[indices]))) for indices in (train, validation, test)),
         test_countries=tuple(sorted(set(countries[test]))),
         split_sha256=split_fingerprint(train, validation, test),
-        selected_metrics=test_metrics(selected.predict(x[test])),
-        baseline_metrics=test_metrics(baseline.predict(x[test])),
+        country_errors=country_errors(y[test], selected_predictions, baseline_predictions, countries[test]),
+        selected_metrics=test_metrics(selected_predictions),
+        baseline_metrics=test_metrics(baseline_predictions),
     )
 
 
@@ -213,6 +240,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Validate CO2 models on held-out countries.")
     parser.add_argument("--data", type=Path, default=DATA_PATH, help="Input CSV (default: bundled demo sample)")
     parser.add_argument("--sensitivity", action="store_true", help="Compare five fixed country splits")
+    parser.add_argument("--by-country", action="store_true", help="Show the default split’s test errors by country")
     parser.add_argument("--json", action="store_true", help="Write a machine-readable report to stdout")
     args = parser.parse_args()
     try:
@@ -259,6 +287,12 @@ def main() -> None:
         for name, value in final_metrics.items():
             display = "n/a (undefined)" if value is None else f"{value:.3f}"
             print(f"{label} test {name}: {display}")
+
+    if args.by_country:
+        print("\nDefault holdout by country:")
+        print("country | test rows | selected MAE | baseline MAE")
+        for country in report.country_errors:
+            print(f"{country.country} | {country.rows} | {country.selected_mae:.3f} | {country.baseline_mae:.3f}")
 
     if args.sensitivity:
         print("\nSensitivity to the split (overlapping holdouts; not confidence intervals):")

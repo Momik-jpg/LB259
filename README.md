@@ -36,6 +36,8 @@ Mit `python validate_model.py --sensitivity --json` lassen sich dieselben Result
 
 Der JSON-Report nennt ausserdem die Python-, NumPy- und scikit-learn-Versionen. Jeder Split hat eine SHA-256-Prüfsumme seiner Train-, Validierungs- und Testzuordnung innerhalb der bereinigten Zeilen. Damit lassen sich zwei Läufe auf gleicher Eingabe vergleichen, ohne zusätzliche Rohdaten oder Dateipfade in den Report zu schreiben.
 
+Mit `python validate_model.py --by-country` zeigt der Textbericht für den Standardsplit die Testzeilen und den MAE pro Land für Modell und Median. JSON enthält diese Aufschlüsselung für jeden berechneten Split. Am einfachen Mittel der Länder-MAE erkennt man den Fehler bei gleicher Gewichtung je Land; der Gesamt-MAE gewichtet nach der Anzahl Testzeilen. Aufgeschlüsselt werden nur die Testländer, nicht die Trainingsdaten.
+
 ## Automatisierte Prüfungen
 
 ```shell
