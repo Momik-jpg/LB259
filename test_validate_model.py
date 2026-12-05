@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+import platform
 import subprocess
 import sys
 import tempfile
@@ -8,8 +9,9 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import sklearn
 
-from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, metrics, split_by_country
+from validate_model import FEATURES, TARGET, country_mean_absolute_error, evaluate_holdout, load_data, metrics, split_by_country, split_fingerprint
 
 
 class DataLoadingTests(unittest.TestCase):
@@ -100,6 +102,16 @@ class DataLoadingTests(unittest.TestCase):
 
 
 class CountrySplitTests(unittest.TestCase):
+    def test_split_fingerprint_depends_on_membership_and_role_but_not_order(self):
+        train = np.array([1, 3, 5], dtype=np.int64)
+        validation = np.array([2, 4])
+        test = np.array([0, 6])
+        expected = hashlib.sha256(b'{"test":[0,6],"train":[1,3,5],"validation":[2,4]}').hexdigest()
+
+        self.assertEqual(expected, split_fingerprint(train, validation, test))
+        self.assertEqual(expected, split_fingerprint(train[::-1].astype(np.int32), validation[::-1], test[::-1]))
+        self.assertNotEqual(expected, split_fingerprint(train, test, validation))
+
     def test_splits_are_disjoint_complete_and_reproducible(self):
         groups = np.repeat([f"Country {index}" for index in range(12)], 4)
         first = split_by_country(groups)
@@ -209,6 +221,14 @@ class ReportTests(unittest.TestCase):
         )
         data = json.loads(result.stdout)
         self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["runtime_versions"], {
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "scikit-learn": sklearn.__version__,
+        })
+        for fold_report in data["sensitivity"]:
+            self.assertRegex(fold_report["split_sha256"], r"^[0-9a-f]{64}$")
+        self.assertGreater(len({result["split_sha256"] for result in data["sensitivity"]}), 1)
         self.assertEqual(data["features"], list(FEATURES))
         self.assertEqual(data["target"], TARGET)
         self.assertEqual([report["seed"] for report in data["sensitivity"]], [17, 42, 84, 124, 201])

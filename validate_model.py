@@ -4,11 +4,13 @@ import argparse
 import csv
 import hashlib
 import json
+import platform
 import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
+import sklearn
 from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -154,12 +156,25 @@ def country_mean_absolute_error(
     ]))
 
 
+def split_fingerprint(train: np.ndarray, validation: np.ndarray, test: np.ndarray) -> str:
+    # The positions refer to valid rows after input cleaning. Membership, not
+    # the order within each set, defines the partition.
+    role_indices = {
+        "train": sorted(train.tolist()),
+        "validation": sorted(validation.tolist()),
+        "test": sorted(test.tolist())
+    }
+    encoded = json.dumps(role_indices, separators=(",", ":"), sort_keys=True).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 @dataclass(frozen=True)
 class HoldoutResult:
     selected_model: str
     validation_scores: dict[str, float]
     splits: tuple[tuple[int, int], ...]
     test_countries: tuple[str, ...]
+    split_sha256: str
     selected_metrics: dict[str, float | None]
     baseline_metrics: dict[str, float | None]
 
@@ -188,6 +203,7 @@ def evaluate_holdout(x: np.ndarray, y: np.ndarray, countries: np.ndarray, seed: 
         validation_scores=validation_scores,
         splits=tuple((len(indices), len(set(countries[indices]))) for indices in (train, validation, test)),
         test_countries=tuple(sorted(set(countries[test]))),
+        split_sha256=split_fingerprint(train, validation, test),
         selected_metrics=test_metrics(selected.predict(x[test])),
         baseline_metrics=test_metrics(baseline.predict(x[test])),
     )
@@ -214,6 +230,11 @@ def main() -> None:
     if args.json:
         payload = {
             "schema_version": 1,
+            "runtime_versions": {
+                "python": platform.python_version(),
+                "numpy": np.__version__,
+                "scikit-learn": sklearn.__version__,
+            },
             "features": FEATURES,
             "target": TARGET,
             "input_quality": asdict(quality),

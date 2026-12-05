@@ -34,6 +34,8 @@ Mit `python validate_model.py --data pfad/zur/datei.csv` lässt sich eine andere
 
 Mit `python validate_model.py --sensitivity --json` lassen sich dieselben Resultate als JSON weiterverwenden. Die [GitHub-Prüfung](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) stellt den Report für das versionierte Demo-Sample als Artefakt `co2-country-holdout` bereit. Er enthält Kennzahlen und Ländergruppen, keine Eingabepfade oder Rohdaten. Die Eingabeprüfung meldet, wie viele CSV-Datensätze verwendet wurden und wie viele wegen fehlender Länderangaben, ungültiger Zahlen oder falscher Spaltenanzahl ausgeschlossen wurden. Fehlerhafte CSV-Anführungszeichen brechen den Lauf ab, statt einen Teilreport zu erzeugen. Jeder übersprungene Datensatz zählt nur einmal. Der SHA-256-Fingerabdruck bezeichnet die eingelesene CSV-Datei exakt, einschliesslich ihrer Zeilenumbrüche und eines allfälligen UTF-8-BOMs.
 
+Der JSON-Report nennt ausserdem die Python-, NumPy- und scikit-learn-Versionen. Jeder Split hat eine SHA-256-Prüfsumme seiner Train-, Validierungs- und Testzuordnung innerhalb der bereinigten Zeilen. Damit lassen sich zwei Läufe auf gleicher Eingabe vergleichen, ohne zusätzliche Rohdaten oder Dateipfade in den Report zu schreiben.
+
 ## Automatisierte Prüfungen
 
 ```shell
