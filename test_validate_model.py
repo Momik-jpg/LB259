@@ -474,6 +474,31 @@ class ReportTests(unittest.TestCase):
         self.assertIn("test R2: n/a", human.stdout)
 
 
+    def test_cli_r2_is_stable_for_nearly_equal_large_holdout_targets(self):
+        script = Path(__file__).with_name("validate_model.py")
+        rows = DataLoadingTests.valid_rows()
+        targets = [row["country"] for row in rows]
+        _, _, heldout = split_by_country(np.array(targets))
+        self.assertEqual(len(heldout), 2)
+        base = 1e19
+        for row in rows:
+            row[TARGET] = base
+        rows[heldout[0]][TARGET] = float(np.nextafter(base, np.inf))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nearly-constant.csv"
+            with path.open("w", encoding="utf-8", newline="") as output:
+                writer = csv.DictWriter(output, fieldnames=["country", *FEATURES, TARGET])
+                writer.writeheader()
+                writer.writerows(rows)
+            report = subprocess.run(
+                [sys.executable, str(script), "--data", str(path), "--json"],
+                check=True, capture_output=True, text=True, timeout=25,
+            )
+        baseline = json.loads(report.stdout)["default_holdout"]["baseline_metrics"]
+        self.assertEqual(baseline["MAE"], 1024.0)
+        self.assertAlmostEqual(baseline["R2"], -1.0, places=12)
+
+
 class CountryMetricsTests(unittest.TestCase):
     def test_small_distinct_targets_do_not_get_perfect_metrics_from_underflow(self):
         unit = 1e-180
@@ -483,6 +508,15 @@ class CountryMetricsTests(unittest.TestCase):
         self.assertAlmostEqual(result["RMSE"] / unit, np.sqrt(2.5), places=12)
         self.assertAlmostEqual(result["R2"], -9.0, places=10)
         self.assertEqual(metrics(expected, expected)["R2"], 1.0)
+
+    def test_large_common_offset_preserves_r2_under_row_reordering(self):
+        base = 1e19
+        next_value = np.nextafter(base, np.inf)
+        for values in ([base, next_value], [next_value, base]):
+            expected = np.array(values)
+            with self.subTest(values=values):
+                self.assertAlmostEqual(metrics(expected, np.full(2, base))["R2"], -1.0, places=12)
+                self.assertEqual(metrics(expected, expected)["R2"], 1.0)
 
     def test_r2_outside_float_range_is_reported_as_undefined(self):
         expected = np.array([1e-180, 2e-180])

@@ -40,6 +40,7 @@ CSV_NUMBER = {
 # this conservative magnitude range so squared errors remain representable too.
 MAX_MODEL_MAGNITUDE = float(np.finfo(np.float32).max)
 MIN_NORMAL_SQUARE_ROOT = math.sqrt(np.finfo(np.float64).tiny)
+RELATIVE_CENTERING_LIMIT = math.sqrt(np.finfo(np.float64).eps)
 
 
 def parse_csv_number(value: str, decimal_mark: str) -> float:
@@ -239,14 +240,15 @@ def metrics(expected: np.ndarray, predicted: np.ndarray) -> dict[str, float | No
     else:
         rmse = mean_squared_error(expected, predicted) ** 0.5
 
-    # A constant or single-row holdout has no meaningful R². For distinct
-    # values at very small scales, normalize before squaring to avoid an
-    # underflow being misreported as a perfect score or zero variance.
+    # A constant or single-row holdout has no meaningful R². Normalize tiny
+    # spreads before squaring. Also center nearly equal large targets before
+    # taking their mean: rounding the raw mean can distort their variance.
     r2 = None
     if expected.size >= 2:
         offsets = expected.astype(np.float64, copy=False) - expected[0]
         spread = float(np.max(np.abs(offsets)))
-        if 0 < spread <= MIN_NORMAL_SQUARE_ROOT:
+        stable_limit = max(MIN_NORMAL_SQUARE_ROOT, abs(float(expected[0])) * RELATIVE_CENTERING_LIMIT)
+        if 0 < spread <= stable_limit:
             r2 = scaled_r2(offsets, errors, spread, error_scale)
         elif spread > 0:
             with np.errstate(over="ignore"):
