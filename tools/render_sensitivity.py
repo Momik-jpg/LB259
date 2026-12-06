@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -37,10 +38,22 @@ def render(report):
     points = sensitivity_points(report)
     maximum = max(max(model, median) for _, model, median in points)
     step = max(1, math.ceil(maximum / 4))
-    limit = step * 4
+    small_scale = 0 < maximum < 1
+    limit = maximum if small_scale else step * 4
+
+    def value_label(value):
+        return f"{value:.3g}" if small_scale else f"{value:.3f}"
+
+    def tick_label(index):
+        if index == 0:
+            return "0"
+        if small_scale:
+            return f"{Decimal(str(maximum)) * index / 4:.3g}".replace(".", ",")
+        return str(index * step)
+
     width = 640
     seed_digits = max(len(str(seed)) for seed, _, _ in points)
-    value_characters = len(f"{maximum:.3f}")
+    value_characters = max(len(value_label(value)) for _, model, median in points for value in (model, median))
     # Leave room for the seed and the number after the longest bar, even
     # for the largest values accepted by the report schema.
     left = max(90, 25 + 10 * seed_digits)
@@ -52,7 +65,7 @@ def render(report):
         'role="img" aria-labelledby="title description">',
         '<title id="title">Modell und Median in fünf Länderaufteilungen</title>',
         '<desc id="description">Test-MAE je Zeile. Kürzer ist besser. '
-        + " ".join(f"Seed {seed}: Modell {model:.3f}, Median {median:.3f}." for seed, model, median in points)
+        + " ".join(f"Seed {seed}: Modell {value_label(model)}, Median {value_label(median)}." for seed, model, median in points)
         + "</desc>",
         f'<rect width="{width}" height="{height}" rx="15" fill="#f5f7fc"/>',
         '<g font-family="Arial, sans-serif" fill="#17273c">',
@@ -67,7 +80,7 @@ def render(report):
     for i in range(5):
         x = left + span * i / 4
         rows.append(f'<line x1="{x:g}" x2="{x:g}" y1="128" y2="{height - 53}" stroke="#d5deeb"/>')
-        rows.append(f'<text x="{x:g}" y="122" text-anchor="middle" font-size="12">{i * step}</text>')
+        rows.append(f'<text x="{x:g}" y="122" text-anchor="middle" font-size="12">{tick_label(i)}</text>')
 
     for i, (seed, model, median) in enumerate(points):
         y = 135 + i * 56
@@ -75,8 +88,8 @@ def render(report):
             rows.append(f'<rect x="16" y="{y - 4}" width="608" height="46" rx="6" fill="#fff0cd"/>')
         rows.append(f'<text x="25" y="{y + 23}" font-size="15" font-weight="700">{seed}</text>')
         for value, dy, colour in ((model, 0, "#115caa"), (median, 19, "#667486")):
-            bar = span * value / limit
-            label = f"{value:.3f}".replace(".", ",")
+            bar = span * (value / limit) if small_scale else span * value / limit
+            label = value_label(value).replace(".", ",")
             rows.append(f'<rect x="{left}" y="{y + dy}" width="{bar:.2f}" height="14" rx="2" fill="{colour}"/>')
             rows.append(f'<text x="{left + bar + 8:.2f}" y="{y + dy + 12}" font-size="13">{label}</text>')
 

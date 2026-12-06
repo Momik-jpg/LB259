@@ -46,6 +46,31 @@ class SensitivityChartTests(unittest.TestCase):
         with self.subTest(label="MAE"):
             self.assertGreaterEqual(width - float(value.get("x")), 120)
 
+    def test_sub_unit_errors_keep_distinct_readable_values_and_visible_bars(self):
+        report = example_report()
+        for run in report["sensitivity"]:
+            run["selected_metrics"]["MAE"] = 2e-7
+            run["baseline_metrics"]["MAE"] = 8e-7
+        root = ElementTree.fromstring(render(report))
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        label = root.find("svg:desc", ns).text
+        self.assertIn("Modell 2e-07, Median 8e-07.", label)
+        bars = root.findall(".//svg:rect[@fill='#667486']", ns)[1:]
+        self.assertEqual(len(bars), 5)
+        self.assertTrue(all(float(bar.get("width")) > 300 for bar in bars))
+
+    def test_smallest_positive_error_keeps_finite_coordinates_and_zero_tick(self):
+        report = example_report()
+        for run in report["sensitivity"]:
+            run["selected_metrics"]["MAE"] = 0
+            run["baseline_metrics"]["MAE"] = 5e-324
+        root = ElementTree.fromstring(render(report))
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        self.assertTrue(any(node.text == "0" and node.get("y") == "122"
+                            for node in root.findall(".//svg:text", ns)))
+        bars = root.findall(".//svg:rect[@fill='#667486']", ns)[1:]
+        self.assertTrue(all(300 < float(bar.get("width")) < 640 for bar in bars))
+
     def test_five_rows_do_not_stand_for_five_splits_with_a_duplicate_seed(self):
         report = example_report()
         report["sensitivity"][-1]["seed"] = report["sensitivity"][0]["seed"]
