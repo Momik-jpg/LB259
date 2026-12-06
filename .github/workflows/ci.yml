@@ -29,6 +29,13 @@ jobs:
         run: |
           python validate_model.py --sensitivity --json > "$RUNNER_TEMP/country-holdout.json"
           python validate_model.py --sensitivity --json --selection-metric country-mae > "$RUNNER_TEMP/country-holdout-equal-country.json"
+      - name: Check the README chart against the fresh holdout report
+        run: |
+          python tools/render_sensitivity.py "$RUNNER_TEMP/country-holdout.json" "$RUNNER_TEMP/holdout-chart.svg"
+          if ! cmp -s plots/country-holdout-sensitivity.svg "$RUNNER_TEMP/holdout-chart.svg"; then
+            echo "::error::The README chart does not match the bundled-sample report. Recreate it using the README commands."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: co2-country-holdout
