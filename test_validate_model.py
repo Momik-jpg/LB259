@@ -39,6 +39,28 @@ class DataLoadingTests(unittest.TestCase):
             for index in range(6)
         ]
 
+    def test_unrepresentable_nonzero_numbers_are_not_silently_kept_as_zero(self):
+        for style, delimiter, bad_number, zero in (
+            ("standard", ",", "1.5e-600", "-0.0E-600"),
+            ("semicolon-comma", ";", "-1,5E-600", "-0,0e-600"),
+        ):
+            with self.subTest(style=style), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "sample.csv"
+                rows = self.valid_rows()
+                rows[0][FEATURES[0]] = zero
+                rows.extend((
+                    {**rows[0], "country": "Bad feature", FEATURES[0]: bad_number},
+                    {**rows[0], "country": "Bad target", TARGET: bad_number},
+                ))
+                with path.open("w", encoding="utf-8", newline="") as output:
+                    writer = csv.DictWriter(output, fieldnames=("country", *FEATURES, TARGET), delimiter=delimiter)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                x, _, countries, quality = load_data_with_quality(path, csv_style=style)
+                self.assertEqual(len(countries), 6)
+                self.assertEqual(x[0, 0], 0.0)
+                self.assertEqual((quality.records_read, quality.records_used, quality.invalid_numeric), (8, 6, 2))
+
     def test_same_iso_cannot_form_two_heldout_groups(self):
         rows = self.valid_rows()
         rows[0].update(country="Germany", iso_code="DEU")

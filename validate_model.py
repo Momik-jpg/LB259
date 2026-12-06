@@ -46,7 +46,12 @@ def parse_csv_number(value: str, decimal_mark: str) -> float:
     value = value.strip()
     if not CSV_NUMBER[decimal_mark].fullmatch(value):
         raise ValueError("Not a number in the selected CSV format")
-    return float(value if decimal_mark == "." else value.replace(",", "."))
+    number = float(value if decimal_mark == "." else value.replace(",", "."))
+    # A nonzero decimal that rounds all the way to zero is not an observed zero.
+    mantissa = re.split("[eE]", value, maxsplit=1)[0] if number == 0.0 else ""
+    if any(digit in "123456789" for digit in mantissa):
+        raise ValueError("Nonzero number is too small to represent")
+    return number
 
 def normalize_country_label(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).split())
