@@ -2,7 +2,33 @@
 
 [![CI](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml/badge.svg)](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Dieses Schulprojekt untersucht, wie gut sich jährliche CO2-Emissionen aus Bevölkerungs-, Wirtschafts- und Energiedaten abschätzen lassen. Als Quelle dient der öffentliche [Our World in Data CO2-Datensatz](https://github.com/owid/co2-data).
+Schulprojekt zur Frage, wie gut sich jährliche CO₂-Emissionen aus Bevölkerungs-, Wirtschafts- und Energiedaten abschätzen lassen. Datenbasis: [Our World in Data CO₂](https://github.com/owid/co2-data).
+
+**Im Demo-Sample** schlägt das Modell den Median in vier von fünf Länderaufteilungen. In der fünften gewinnt der Median. [Vergleich nachrechnen](#reproduzieren).
+
+## Ergebnisse
+
+### Gruppierte Validierung mit 22 Ländern
+
+Der Entscheidungsbaum mit Tiefe 6 hatte den kleinsten MAE auf der Validierungsgruppe (4 Länder). Nach der Modellwahl wurden Baum und Median-Baseline nur mit den Trainings- und Validierungsdaten trainiert. Die Schlussbewertung auf 6 bisher unbekannten Ländern (256 Zeilen) ergibt:
+
+- **Entscheidungsbaum:** MAE je Zeile 16,698; MAE bei gleicher Gewichtung je Land 15,143; RMSE 25,394; R² 0,687.
+- **Konstanter Median:** MAE je Zeile 41,993; MAE bei gleicher Gewichtung je Land 39,683; RMSE 46,422; R² −0,045.
+
+MAE ist der mittlere absolute Fehler. Die Fehlerwerte verwenden die Einheit des Zielfelds `co2` und gelten für dieses Sample und diesen Gruppensplit.
+
+### Wie stark hängt das Ergebnis von der Länderaufteilung ab?
+
+`python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten.
+
+![Vergleich der fünf Länderaufteilungen: Das gewählte Modell erzielt in vier Aufteilungen den kleineren MAE, der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
+
+Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash oder PowerShell 7):
+
+```shell
+python validate_model.py --sensitivity --json > holdout.json
+python tools/render_sensitivity.py holdout.json plots/country-holdout-sensitivity.svg
+```
 
 ## Inhalt
 
@@ -22,6 +48,8 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements-validate.txt
 python validate_model.py
 ```
+
+Unter Linux und macOS: `python3.12 -m venv .venv` und `source .venv/bin/activate`. Die übrigen Python-Befehle bleiben gleich.
 
 Für die drei ursprünglichen Notebooks installierst du die Zusatzwerkzeuge in derselben Umgebung:
 
@@ -60,33 +88,9 @@ Wenn die CSV eine Spalte `year` enthält, erwartet die Validierung wie bei der [
 
 Die CI prüft zuerst Tests und Modellvergleich nur mit den kleinen Validierungs-Abhängigkeiten. Die Notebook-Werkzeuge werden erst danach installiert.
 
-Unter Linux und macOS: `python3.12 -m venv .venv` und `source .venv/bin/activate`. Die übrigen Python-Befehle bleiben gleich.
+## Ursprüngliche Notebook-Grafiken
 
-## Ergebnisse
-
-### Gruppierte Validierung mit 22 Ländern
-
-Der Entscheidungsbaum mit Tiefe 6 hatte den kleinsten MAE auf der Validierungsgruppe (4 Länder). Nach der Modellwahl wurden Baum und Median-Baseline nur mit den Trainings- und Validierungsdaten trainiert. Die Schlussbewertung auf 6 bisher unbekannten Ländern (256 Zeilen) ergibt:
-
-| Modell | MAE je Zeile | MAE mit gleicher Gewichtung je Land | RMSE | R² |
-| --- | ---: | ---: | ---: | ---: |
-| Entscheidungsbaum, Tiefe 6 | 16,698 | 15,143 | 25,394 | 0,687 |
-| Konstanter Median | 41,993 | 39,683 | 46,422 | −0,045 |
-
-Fehlerwerte sind in der Einheit des Zielfelds `co2` angegeben. Das Ergebnis gehört zu diesem Sample und diesem Gruppensplit. Die beiden Grafiken darunter stammen aus den ursprünglichen Notebooks, nicht aus diesem Holdout.
-
-### Wie stark hängt das Ergebnis von der Länderaufteilung ab?
-
-`python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten.
-
-![Vergleich der fünf Länderaufteilungen: Das gewählte Modell erzielt in vier Aufteilungen den kleineren MAE, der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
-
-Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash oder PowerShell 7):
-
-```shell
-python validate_model.py --sensitivity --json > holdout.json
-python tools/render_sensitivity.py holdout.json plots/country-holdout-sensitivity.svg
-```
+Diese beiden Grafiken stammen aus der ursprünglichen Auswertung, nicht aus der Prüfung auf bisher unbekannten Ländern.
 
 ### Zusammenhang zwischen BIP und CO₂
 
