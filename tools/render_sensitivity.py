@@ -88,6 +88,12 @@ def main():
     args = parser.parse_args()
     try:
         result = render(json.loads(args.report.read_text(encoding="utf-8-sig")))
+        try:
+            same_file = args.output.samefile(args.report)
+        except FileNotFoundError:
+            same_file = False  # A chart may be generated for the first time.
+        if same_file:
+            raise ValueError("Report and chart output must be different files.")
         args.output.write_bytes(result.encode("utf-8"))
     except (OSError, ValueError) as error:
         parser.exit(2, f"Chart error: {error}\n")

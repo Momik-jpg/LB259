@@ -51,6 +51,26 @@ class SensitivityChartTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "seed|MAE"):
                         render(report)
 
+    def test_cli_refuses_to_overwrite_its_source_report(self):
+        for alias_kind in ("same path", "hard link"):
+            with self.subTest(alias_kind=alias_kind), tempfile.TemporaryDirectory() as directory:
+                input_path = Path(directory) / "report.json"
+                original = json.dumps(example_report()).encode("utf-8")
+                input_path.write_bytes(original)
+                output_path = input_path
+                if alias_kind == "hard link":
+                    output_path = Path(directory) / "chart.svg"
+                    output_path.hardlink_to(input_path)
+                result = subprocess.run(
+                    [sys.executable, str(Path(__file__).parent / "tools" / "render_sensitivity.py"),
+                     str(input_path), str(output_path)],
+                    capture_output=True, text=True, check=False, timeout=15,
+                )
+                self.assertEqual(input_path.read_bytes(), original)
+                self.assertEqual(output_path.read_bytes(), original)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("different files", result.stderr)
+
     def test_cli_reports_bad_input_without_replacing_the_output(self):
         with tempfile.TemporaryDirectory() as directory:
             input_path = Path(directory) / "report.json"
