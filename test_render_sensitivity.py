@@ -29,6 +29,23 @@ class SensitivityChartTests(unittest.TestCase):
         positions = [description.index(f"Seed {seed}:") for seed in (17, 42, 84, 124, 201)]
         self.assertEqual(positions, sorted(positions))
 
+    def test_long_seed_and_value_have_room_within_the_chart(self):
+        report = example_report()
+        entry = report["sensitivity"][0]
+        entry["seed"] = 2**32 - 1
+        entry["selected_metrics"]["MAE"] = 1_000_000_000
+        root = ElementTree.fromstring(render(report))
+        namespace = {"svg": "http://www.w3.org/2000/svg"}
+        texts = {node.text: node for node in root.findall(".//svg:text", namespace)}
+        start = float(root.find(".//svg:line", namespace).get("x1"))
+        width = float(root.get("width"))
+        seed = texts[str(entry["seed"])]
+        value = texts["1000000000,000"]
+        with self.subTest(label="seed"):
+            self.assertGreaterEqual(start - float(seed.get("x")), 100)
+        with self.subTest(label="MAE"):
+            self.assertGreaterEqual(width - float(value.get("x")), 120)
+
     def test_five_rows_do_not_stand_for_five_splits_with_a_duplicate_seed(self):
         report = example_report()
         report["sensitivity"][-1]["seed"] = report["sensitivity"][0]["seed"]

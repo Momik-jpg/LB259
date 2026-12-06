@@ -38,16 +38,23 @@ def render(report):
     maximum = max(max(model, median) for _, model, median in points)
     step = max(1, math.ceil(maximum / 4))
     limit = step * 4
-    left, span = 90, 448
+    width = 640
+    seed_digits = max(len(str(seed)) for seed, _, _ in points)
+    value_characters = len(f"{maximum:.3f}")
+    # Leave room for the seed and the number after the longest bar, even
+    # for the largest values accepted by the report schema.
+    left = max(90, 25 + 10 * seed_digits)
+    right = max(102, 16 + 9 * value_characters)
+    span = width - left - right
     height = 170 + 56 * len(points)
     rows = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
         'role="img" aria-labelledby="title description">',
         '<title id="title">Modell und Median in fünf Länderaufteilungen</title>',
         '<desc id="description">Test-MAE je Zeile. Kürzer ist besser. '
         + " ".join(f"Seed {seed}: Modell {model:.3f}, Median {median:.3f}." for seed, model, median in points)
         + "</desc>",
-        f'<rect width="640" height="{height}" rx="15" fill="#f5f7fc"/>',
+        f'<rect width="{width}" height="{height}" rx="15" fill="#f5f7fc"/>',
         '<g font-family="Arial, sans-serif" fill="#17273c">',
         '<text x="25" y="37" font-size="24" font-weight="700">Wie stabil ist der Modellvorteil?</text>',
         '<text x="25" y="63" font-size="15">Test-MAE je Zeile · kürzer ist besser</text>',
