@@ -46,6 +46,48 @@ class SensitivityChartTests(unittest.TestCase):
         with self.subTest(label="MAE"):
             self.assertGreaterEqual(width - float(value.get("x")), 120)
 
+    def test_very_large_finite_errors_fit_the_chart(self):
+        report = example_report()
+        for entry in report["sensitivity"]:
+            entry["selected_metrics"]["MAE"] = sys.float_info.max / 2
+            entry["baseline_metrics"]["MAE"] = sys.float_info.max
+        root = ElementTree.fromstring(render(report))
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        texts = root.findall(".//svg:text", ns)
+        ticks = [node.text for node in texts if node.get("text-anchor") == "middle"]
+        self.assertEqual(len(set(ticks)), 5)
+        self.assertEqual(ticks[0], "0")
+        self.assertIn("e+308", ticks[-1])
+        bars = root.findall(".//svg:rect[@fill='#667486']", ns)[1:]
+        self.assertEqual(len(bars), 5)
+        self.assertTrue(all(300 < float(bar.get("width")) < 640 for bar in bars))
+
+    def test_alternate_csv_sensitivity_report_can_be_rendered(self):
+        root = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = Path(directory) / "large-errors.csv"
+            report_path = Path(directory) / "report.json"
+            chart_path = Path(directory) / "chart.svg"
+            rows = (f"{country},1,1,1,1,{index * 10**10}" for index, country in enumerate("ABCDEF"))
+            csv_path.write_text("country,population,gdp,energy_per_capita,methane,co2\n"
+                                + "\n".join(rows) + "\n", encoding="utf-8")
+            validation = subprocess.run(
+                [sys.executable, str(root / "validate_model.py"), "--data", str(csv_path),
+                 "--sensitivity", "--json"],
+                capture_output=True, check=False, timeout=30,
+            )
+            self.assertEqual(validation.returncode, 0, validation.stderr)
+            report = json.loads(validation.stdout)
+            self.assertTrue(all(run["baseline_metrics"]["MAE"] > 10**9 for run in report["sensitivity"]))
+            report_path.write_bytes(validation.stdout)
+            chart = subprocess.run(
+                [sys.executable, str(root / "tools/render_sensitivity.py"), str(report_path), str(chart_path)],
+                capture_output=True, check=False, timeout=15,
+            )
+            self.assertEqual(chart.returncode, 0, chart.stderr)
+            svg = ElementTree.parse(chart_path).getroot()
+            self.assertTrue(any("e+10" in (node.text or "") for node in svg.iter()))
+
     def test_sub_unit_errors_keep_distinct_readable_values_and_visible_bars(self):
         report = example_report()
         for run in report["sensitivity"]:

@@ -17,9 +17,13 @@ def sensitivity_points(report):
     def read_mae(run, name, seed):
         metrics = run.get(name)
         value = metrics.get("MAE") if isinstance(metrics, dict) else None
-        if type(value) not in (int, float) or not 0 <= value <= 1e9:
-            raise ValueError(f"Seed {seed}: {name} MAE must be a finite number between 0 and 1000000000.")
-        return value
+        if type(value) in (int, float) and value >= 0:
+            try:
+                if math.isfinite(value):
+                    return value
+            except OverflowError:
+                pass  # An integer in JSON may exceed the floating-point range.
+        raise ValueError(f"Seed {seed}: {name} MAE must be a finite non-negative number.")
 
     points = []
     seen = set()
@@ -44,17 +48,20 @@ def render(report):
     else:
         raise ValueError("Unsupported selection_metric: expected row-mae or country-mae.")
     maximum = max(max(model, median) for _, model, median in points)
-    step = max(1, math.ceil(maximum / 4))
-    small_scale = 0 < maximum < 1
-    limit = maximum if small_scale else step * 4
+    compact_scale = 0 < maximum < 1 or maximum > 1e9
+    if compact_scale:
+        limit = maximum
+    else:
+        step = max(1, math.ceil(maximum / 4))
+        limit = step * 4
 
     def value_label(value):
-        return f"{value:.3g}" if small_scale else f"{value:.3f}"
+        return f"{value:.3g}" if compact_scale else f"{value:.3f}"
 
     def tick_label(index):
         if index == 0:
             return "0"
-        if small_scale:
+        if compact_scale:
             return f"{Decimal(str(maximum)) * index / 4:.3g}".replace(".", ",")
         return str(index * step)
 
@@ -95,7 +102,7 @@ def render(report):
             rows.append(f'<rect x="16" y="{y - 4}" width="608" height="46" rx="6" fill="#fff0cd"/>')
         rows.append(f'<text x="25" y="{y + 23}" font-size="15" font-weight="700">{seed}</text>')
         for value, dy, colour in ((model, 0, "#115caa"), (median, 19, "#667486")):
-            bar = span * (value / limit) if small_scale else span * value / limit
+            bar = span * (value / limit) if compact_scale else span * value / limit
             label = value_label(value).replace(".", ",")
             rows.append(f'<rect x="{left}" y="{y + dy}" width="{bar:.2f}" height="14" rx="2" fill="{colour}"/>')
             rows.append(f'<text x="{left + bar + 8:.2f}" y="{y + dy + 12}" font-size="13">{label}</text>')
