@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="450" viewBox="0 0 640 450" role="img" aria-labelledby="title description">
 <title id="title">Modell und Median in fünf Länderaufteilungen</title>
-<desc id="description">Test-MAE je Zeile. Kürzer ist besser. Seed 17: Modell 48.556, Median 25.733. Seed 42: Modell 16.698, Median 41.993. Seed 84: Modell 54.408, Median 83.830. Seed 124: Modell 42.856, Median 87.639. Seed 201: Modell 69.617, Median 119.835.</desc>
+<desc id="description">Test-MAE je Zeile. Kürzer ist besser. Modellwahl: Validierungs-MAE je Zeile. Seed 17: Modell 48.556, Median 25.733. Seed 42: Modell 16.698, Median 41.993. Seed 84: Modell 54.408, Median 83.830. Seed 124: Modell 42.856, Median 87.639. Seed 201: Modell 69.617, Median 119.835.</desc>
 <rect width="640" height="450" rx="15" fill="#f5f7fc"/>
 <g font-family="Arial, sans-serif" fill="#17273c">
 <text x="25" y="37" font-size="24" font-weight="700">Wie stabil ist der Modellvorteil?</text>
@@ -46,6 +46,7 @@
 <text x="357.90" y="371" font-size="13">69,617</text>
 <rect x="90" y="378" width="447.38" height="14" rx="2" fill="#667486"/>
 <text x="545.38" y="390" font-size="13">119,835</text>
-<text x="25" y="422" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>
+<text x="25" y="419" font-size="13">Modellwahl: Validierungs-MAE je Zeile</text>
+<text x="25" y="437" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>
 </g>
 </svg>

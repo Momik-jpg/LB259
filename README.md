@@ -21,7 +21,7 @@ MAE ist der mittlere absolute Fehler. Die Fehlerwerte verwenden die Einheit des 
 
 `python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten.
 
-![Vergleich der fünf Länderaufteilungen: Das gewählte Modell erzielt in vier Aufteilungen den kleineren MAE, der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
+![Fünf Länderaufteilungen mit Modellwahl nach Validierungs-MAE je Zeile. Beim Test-MAE je Zeile gewinnt das Modell viermal; der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
 
 Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash oder PowerShell 7):
 
@@ -66,7 +66,7 @@ Der JSON-Report nennt ausserdem die Python-, NumPy- und scikit-learn-Versionen. 
 
 Mit `python validate_model.py --by-country` zeigt der Textbericht für den Standardsplit die Testzeilen und den MAE pro Land für Modell und Median. JSON enthält diese Aufschlüsselung für jeden berechneten Split. Am einfachen Mittel der Länder-MAE erkennt man den Fehler bei gleicher Gewichtung je Land; der Gesamt-MAE gewichtet nach der Anzahl Testzeilen. Aufgeschlüsselt werden nur die Testländer, nicht die Trainingsdaten.
 
-Standardmässig wählt der zeilengewichtete Validierungs-MAE das Modell. Mit `python validate_model.py --selection-metric country-mae --sensitivity` haben alle Länder der Validierungsgruppe bei der Modellwahl dasselbe Gewicht, auch wenn sie unterschiedlich viele Jahre abdecken. Trainings-, Validierungs- und Testgruppen bleiben gleich; die Testdaten entscheiden nicht über das Modell. Der JSON-Bericht kennzeichnet die alternative Wahl mit `"selection_metric": "country-mae"`; fehlt das Feld, gilt der bisherige Zeilen-MAE.
+Standardmässig wählt der zeilengewichtete Validierungs-MAE das Modell. Mit `python validate_model.py --selection-metric country-mae --sensitivity` haben alle Länder der Validierungsgruppe bei der Modellwahl dasselbe Gewicht, auch wenn sie unterschiedlich viele Jahre abdecken. Trainings-, Validierungs- und Testgruppen bleiben gleich; die Testdaten entscheiden nicht über das Modell. Der JSON-Bericht kennzeichnet die alternative Wahl mit `"selection_metric": "country-mae"`; fehlt das Feld, gilt der bisherige Zeilen-MAE. Die Grafik nennt dieses Wahlkriterium separat vom dargestellten Test-MAE je Zeile. Für die alternative Variante den JSON-Report mit `--selection-metric country-mae` erzeugen und ihn mit demselben Renderer in eine separate SVG-Datei umwandeln.
 
 ## Automatisierte Prüfungen
 

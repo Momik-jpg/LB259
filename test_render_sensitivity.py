@@ -156,3 +156,28 @@ class SensitivityChartTests(unittest.TestCase):
             self.assertIn("MAE", result.stderr)
             self.assertNotIn("Traceback", result.stderr)
             self.assertEqual(output_path.read_bytes(), b"previous chart")
+
+    def test_chart_distinguishes_model_selection_metric_from_test_metric(self):
+        report = example_report()
+        row_chart = render(report)
+        report["selection_metric"] = "row-mae"
+        self.assertEqual(render(report), row_chart)
+        report["selection_metric"] = "country-mae"
+        country_chart = render(report)
+        namespace = {"svg": "http://www.w3.org/2000/svg"}
+        for chart, expected in (
+            (row_chart, "Modellwahl: Validierungs-MAE je Zeile"),
+            (country_chart, "Modellwahl: Validierungs-MAE je Land (gleich gewichtet)"),
+        ):
+            root = ElementTree.fromstring(chart)
+            self.assertIn(expected, [x.text for x in root.findall(".//svg:text", namespace)])
+            self.assertIn(expected, root.find("svg:desc", namespace).text)
+            self.assertIn("Test-MAE je Zeile", root.find("svg:desc", namespace).text)
+
+    def test_unknown_selection_method_is_not_silently_labelled_as_default(self):
+        for unexpected in (None, True, "other", []):
+            with self.subTest(unexpected=unexpected):
+                report = example_report()
+                report["selection_metric"] = unexpected
+                with self.assertRaisesRegex(ValueError, "selection_metric"):
+                    render(report)

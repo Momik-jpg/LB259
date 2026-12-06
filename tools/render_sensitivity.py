@@ -36,6 +36,13 @@ def sensitivity_points(report):
 
 def render(report):
     points = sensitivity_points(report)
+    metric = report.get("selection_metric", "row-mae")
+    if metric == "row-mae":
+        selection = "Modellwahl: Validierungs-MAE je Zeile"
+    elif metric == "country-mae":
+        selection = "Modellwahl: Validierungs-MAE je Land (gleich gewichtet)"
+    else:
+        raise ValueError("Unsupported selection_metric: expected row-mae or country-mae.")
     maximum = max(max(model, median) for _, model, median in points)
     step = max(1, math.ceil(maximum / 4))
     small_scale = 0 < maximum < 1
@@ -64,7 +71,7 @@ def render(report):
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
         'role="img" aria-labelledby="title description">',
         '<title id="title">Modell und Median in fünf Länderaufteilungen</title>',
-        '<desc id="description">Test-MAE je Zeile. Kürzer ist besser. '
+        f'<desc id="description">Test-MAE je Zeile. Kürzer ist besser. {selection}. '
         + " ".join(f"Seed {seed}: Modell {value_label(model)}, Median {value_label(median)}." for seed, model, median in points)
         + "</desc>",
         f'<rect width="{width}" height="{height}" rx="15" fill="#f5f7fc"/>',
@@ -94,7 +101,8 @@ def render(report):
             rows.append(f'<text x="{left + bar + 8:.2f}" y="{y + dy + 12}" font-size="13">{label}</text>')
 
     rows.extend([
-        f'<text x="25" y="{height - 28}" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>',
+        f'<text x="25" y="{height - 31}" font-size="13">{selection}</text>',
+        f'<text x="25" y="{height - 13}" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>',
         "</g>",
         "</svg>",
     ])
