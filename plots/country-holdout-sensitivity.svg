@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="450" viewBox="0 0 640 450" role="img" aria-labelledby="title description">
 <title id="title">Modell und Median in fünf Länderaufteilungen</title>
-<desc id="description">Test-MAE je Zeile. Kürzer ist besser. Modellwahl: Validierungs-MAE je Zeile. Seed 17: Modell 48.556, Median 25.733. Seed 42: Modell 16.698, Median 41.993. Seed 84: Modell 54.408, Median 83.830. Seed 124: Modell 42.856, Median 87.639. Seed 201: Modell 69.617, Median 119.835.</desc>
+<desc id="description">Test-MAE je Zeile. Kürzer ist besser. Modellwahl: Validierungs-MAE je Zeile. Seed 17: Modell 48.556, Median 25.733. Median besser. Seed 42: Modell 16.698, Median 41.993. Seed 84: Modell 54.408, Median 83.830. Seed 124: Modell 42.856, Median 87.639. Seed 201: Modell 69.617, Median 119.835.</desc>
 <rect width="640" height="450" rx="15" fill="#f5f7fc"/>
 <g font-family="Arial, sans-serif" fill="#17273c">
 <text x="25" y="37" font-size="24" font-weight="700">Wie stabil ist der Modellvorteil?</text>
@@ -10,43 +10,44 @@
 <rect x="220" y="82" width="15" height="12" rx="2" fill="#667486"/>
 <text x="243" y="93" font-size="15">Konstanter Median</text>
 <text x="25" y="122" font-size="14" font-weight="700">Seed</text>
-<line x1="90" x2="90" y1="128" y2="397" stroke="#d5deeb"/>
-<text x="90" y="122" text-anchor="middle" font-size="12">0</text>
-<line x1="202" x2="202" y1="128" y2="397" stroke="#d5deeb"/>
-<text x="202" y="122" text-anchor="middle" font-size="12">30</text>
-<line x1="314" x2="314" y1="128" y2="397" stroke="#d5deeb"/>
-<text x="314" y="122" text-anchor="middle" font-size="12">60</text>
-<line x1="426" x2="426" y1="128" y2="397" stroke="#d5deeb"/>
-<text x="426" y="122" text-anchor="middle" font-size="12">90</text>
+<line x1="104" x2="104" y1="128" y2="397" stroke="#d5deeb"/>
+<text x="104" y="122" text-anchor="middle" font-size="12">0</text>
+<line x1="212.5" x2="212.5" y1="128" y2="397" stroke="#d5deeb"/>
+<text x="212.5" y="122" text-anchor="middle" font-size="12">30</text>
+<line x1="321" x2="321" y1="128" y2="397" stroke="#d5deeb"/>
+<text x="321" y="122" text-anchor="middle" font-size="12">60</text>
+<line x1="429.5" x2="429.5" y1="128" y2="397" stroke="#d5deeb"/>
+<text x="429.5" y="122" text-anchor="middle" font-size="12">90</text>
 <line x1="538" x2="538" y1="128" y2="397" stroke="#d5deeb"/>
 <text x="538" y="122" text-anchor="middle" font-size="12">120</text>
 <rect x="16" y="131" width="608" height="46" rx="6" fill="#fff0cd"/>
 <text x="25" y="158" font-size="15" font-weight="700">17</text>
-<rect x="90" y="135" width="181.28" height="14" rx="2" fill="#115caa"/>
-<text x="279.28" y="147" font-size="13">48,556</text>
-<rect x="90" y="154" width="96.07" height="14" rx="2" fill="#667486"/>
-<text x="194.07" y="166" font-size="13">25,733</text>
+<text x="25" y="174" font-size="10" font-weight="700">Median besser</text>
+<rect x="104" y="135" width="175.61" height="14" rx="2" fill="#115caa"/>
+<text x="287.61" y="147" font-size="13">48,556</text>
+<rect x="104" y="154" width="93.07" height="14" rx="2" fill="#667486"/>
+<text x="205.07" y="166" font-size="13">25,733</text>
 <text x="25" y="214" font-size="15" font-weight="700">42</text>
-<rect x="90" y="191" width="62.34" height="14" rx="2" fill="#115caa"/>
-<text x="160.34" y="203" font-size="13">16,698</text>
-<rect x="90" y="210" width="156.77" height="14" rx="2" fill="#667486"/>
-<text x="254.77" y="222" font-size="13">41,993</text>
+<rect x="104" y="191" width="60.39" height="14" rx="2" fill="#115caa"/>
+<text x="172.39" y="203" font-size="13">16,698</text>
+<rect x="104" y="210" width="151.88" height="14" rx="2" fill="#667486"/>
+<text x="263.88" y="222" font-size="13">41,993</text>
 <text x="25" y="270" font-size="15" font-weight="700">84</text>
-<rect x="90" y="247" width="203.12" height="14" rx="2" fill="#115caa"/>
-<text x="301.12" y="259" font-size="13">54,408</text>
-<rect x="90" y="266" width="312.96" height="14" rx="2" fill="#667486"/>
-<text x="410.96" y="278" font-size="13">83,830</text>
+<rect x="104" y="247" width="196.78" height="14" rx="2" fill="#115caa"/>
+<text x="308.78" y="259" font-size="13">54,408</text>
+<rect x="104" y="266" width="303.18" height="14" rx="2" fill="#667486"/>
+<text x="415.18" y="278" font-size="13">83,830</text>
 <text x="25" y="326" font-size="15" font-weight="700">124</text>
-<rect x="90" y="303" width="160.00" height="14" rx="2" fill="#115caa"/>
-<text x="258.00" y="315" font-size="13">42,856</text>
-<rect x="90" y="322" width="327.19" height="14" rx="2" fill="#667486"/>
-<text x="425.19" y="334" font-size="13">87,639</text>
+<rect x="104" y="303" width="155.00" height="14" rx="2" fill="#115caa"/>
+<text x="267.00" y="315" font-size="13">42,856</text>
+<rect x="104" y="322" width="316.96" height="14" rx="2" fill="#667486"/>
+<text x="428.96" y="334" font-size="13">87,639</text>
 <text x="25" y="382" font-size="15" font-weight="700">201</text>
-<rect x="90" y="359" width="259.90" height="14" rx="2" fill="#115caa"/>
-<text x="357.90" y="371" font-size="13">69,617</text>
-<rect x="90" y="378" width="447.38" height="14" rx="2" fill="#667486"/>
-<text x="545.38" y="390" font-size="13">119,835</text>
+<rect x="104" y="359" width="251.78" height="14" rx="2" fill="#115caa"/>
+<text x="363.78" y="371" font-size="13">69,617</text>
+<rect x="104" y="378" width="433.40" height="14" rx="2" fill="#667486"/>
+<text x="545.40" y="390" font-size="13">119,835</text>
 <text x="25" y="419" font-size="13">Modellwahl: Validierungs-MAE je Zeile</text>
-<text x="25" y="437" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>
+<text x="25" y="437" font-size="13">Beschriftet: Median besser. Die Testländer überlappen.</text>
 </g>
 </svg>

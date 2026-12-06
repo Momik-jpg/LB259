@@ -19,7 +19,7 @@ MAE ist der mittlere absolute Fehler. Die Fehlerwerte verwenden die Einheit des 
 
 ### Wie stark hängt das Ergebnis von der Länderaufteilung ab?
 
-`python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten.
+`python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten. Der stärkere Median wird im Diagramm auch mit Text markiert, nicht nur mit Farbe.
 
 ![Fünf Länderaufteilungen mit Modellwahl nach Validierungs-MAE je Zeile. Beim Test-MAE je Zeile gewinnt das Modell viermal; der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
 

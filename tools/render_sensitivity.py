@@ -59,6 +59,13 @@ def render(report):
     def value_label(value):
         return f"{value:.3g}" if compact_scale else f"{value:.3f}"
 
+    def describe(seed, model, median):
+        model_label, median_label = value_label(model), value_label(median)
+        outcome = ""
+        if median < model:
+            outcome = " Median vor Rundung besser." if median_label == model_label else " Median besser."
+        return f"Seed {seed}: Modell {model_label}, Median {median_label}.{outcome}"
+
     def tick_label(index):
         if index == 0:
             return "0"
@@ -71,7 +78,7 @@ def render(report):
     value_characters = max(len(value_label(value)) for _, model, median in points for value in (model, median))
     # Leave room for the seed and the number after the longest bar, even
     # for the largest values accepted by the report schema.
-    left = max(90, 25 + 10 * seed_digits)
+    left = max(104, 25 + 10 * seed_digits)
     right = max(102, 16 + 9 * value_characters)
     span = width - left - right
     height = 170 + 56 * len(points)
@@ -80,7 +87,7 @@ def render(report):
         'role="img" aria-labelledby="title description">',
         '<title id="title">Modell und Median in fünf Länderaufteilungen</title>',
         f'<desc id="description">Test-MAE je Zeile. Kürzer ist besser. {selection}. '
-        + " ".join(f"Seed {seed}: Modell {value_label(model)}, Median {value_label(median)}." for seed, model, median in points)
+        + " ".join(describe(seed, model, median) for seed, model, median in points)
         + "</desc>",
         f'<rect width="{width}" height="{height}" rx="15" fill="#f5f7fc"/>',
         '<g font-family="Arial, sans-serif" fill="#17273c">',
@@ -102,6 +109,8 @@ def render(report):
         if median < model:
             rows.append(f'<rect x="16" y="{y - 4}" width="608" height="46" rx="6" fill="#fff0cd"/>')
         rows.append(f'<text x="25" y="{y + 23}" font-size="15" font-weight="700">{seed}</text>')
+        if median < model:
+            rows.append(f'<text x="25" y="{y + 39}" font-size="10" font-weight="700">Median besser</text>')
         for value, dy, colour in ((model, 0, "#115caa"), (median, 19, "#667486")):
             bar = span * (value / limit) if compact_scale else span * value / limit
             label = value_label(value).replace(".", ",")
@@ -110,7 +119,7 @@ def render(report):
 
     rows.extend([
         f'<text x="25" y="{height - 31}" font-size="13">{selection}</text>',
-        f'<text x="25" y="{height - 13}" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>',
+        f'<text x="25" y="{height - 13}" font-size="13">Beschriftet: Median besser. Die Testländer überlappen.</text>',
         "</g>",
         "</svg>",
     ])

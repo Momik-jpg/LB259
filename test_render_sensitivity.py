@@ -244,3 +244,17 @@ class SensitivityChartTests(unittest.TestCase):
                 report["selection_metric"] = unexpected
                 with self.assertRaisesRegex(ValueError, "selection_metric"):
                     render(report)
+
+    def test_median_advantage_is_labelled_without_relying_on_colour(self):
+        report = example_report()
+        first, second = report["sensitivity"][:2]
+        first["selected_metrics"]["MAE"] = 12.10
+        first["baseline_metrics"]["MAE"] = 12.0999
+        second["selected_metrics"]["MAE"] = second["baseline_metrics"]["MAE"]
+        root = ElementTree.fromstring(render(report))
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        labels = root.findall(".//svg:text", ns)
+        self.assertEqual(sum(node.text == "Median besser" for node in labels), 1)
+        description = root.find("svg:desc", ns).text
+        self.assertIn("Seed 84: Modell 12.100, Median 12.100. Median vor Rundung besser.", description)
+        self.assertNotIn("Seed 201: Modell 203.000, Median 203.000. Median vor Rundung besser.", description)
