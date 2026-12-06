@@ -155,9 +155,19 @@ def load_data_with_quality(
                 )
             key = country.casefold()
             code = normalize_country_label(row.get("iso_code") or "").upper()
+            # OWID uses its own codes for regional aggregates and historical
+            # entities. Mixing these into country holdouts can reintroduce the
+            # held-out countries through aggregates. Kosovo is the explicit
+            # individual-country exception documented by the provider.
+            if code.startswith("OWID_") and code != "OWID_KOS":
+                raise ValueError(
+                    f"CSV record {records_read} has an unsupported OWID entity code {code!r}. "
+                    "Use a country-only CSV without aggregates or historical entities."
+                )
             # A code can reveal aliases hidden by label-only splitting. Do not
             # translate labels or change the existing split when mapping is consistent.
-            if len(code) == 3 and code.isascii() and code.isalpha() and code not in {"NAN", "UNK", "XXX"}:
+            iso_alpha3 = len(code) == 3 and code.isascii() and code.isalpha()
+            if code == "OWID_KOS" or (iso_alpha3 and code not in {"NAN", "UNK", "XXX"}):
                 if country_by_iso.setdefault(code, key) != key:
                     raise ValueError("Same ISO code has multiple country labels. Standardize them before validation.")
                 if iso_by_country.setdefault(key, code) != code:

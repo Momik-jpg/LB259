@@ -84,6 +84,26 @@ class DataLoadingTests(unittest.TestCase):
         self.assertEqual(len(x), 8)
         self.assertEqual(3, list(countries).count("Belgium"))
 
+    def test_provider_aggregate_or_historical_code_cannot_be_a_country_group(self):
+        for country, code in (("World", " owid_wrl "), ("High income", "OWID_HIC"),
+                              ("Soviet Union", "OWID_USS")):
+            with self.subTest(code=code):
+                rows = self.valid_rows()
+                rows.append({**rows[0], "country": country, "iso_code": code})
+                with self.assertRaisesRegex(ValueError, f"CSV record 7.*{code.strip().upper()}"):
+                    self.load_rows(rows, include_iso=True)
+
+    def test_owid_kosovo_keeps_its_country_group_and_checks_aliases(self):
+        rows = self.valid_rows()
+        rows[0].update(country="Kosovo", iso_code="owid_kos")
+        rows.append({**rows[0], "country": " KOSOVO ", "iso_code": "OWID_KOS"})
+        _, _, groups = self.load_rows(rows, include_iso=True)
+        self.assertEqual(list(groups).count("Kosovo"), 2)
+
+        rows[-1]["country"] = "Fictional alternate label"
+        with self.assertRaisesRegex(ValueError, "Same ISO code has multiple country labels"):
+            self.load_rows(rows, include_iso=True)
+
     def test_duplicate_optional_iso_header_is_not_ambiguous(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "ambiguous.csv"
