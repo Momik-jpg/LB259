@@ -6,19 +6,36 @@ import math
 from pathlib import Path
 
 
-def render(report):
-    runs = report.get("sensitivity")
-    if report.get("schema_version") != 1 or report.get("target") != "co2" or not isinstance(runs, list) or len(runs) != 5:
+def sensitivity_points(report):
+    if not isinstance(report, dict) or type(report.get("schema_version")) is not int:
         raise ValueError("Expected a CO2 schema-version-1 report with five sensitivity splits.")
-    points = sorted(
-        (run["seed"], run["selected_metrics"]["MAE"], run["baseline_metrics"]["MAE"])
-        for run in runs
-    )
-    if any(not math.isfinite(v) or v < 0 for _, model, median in points for v in (model, median)):
-        raise ValueError("Each test MAE must be finite and non-negative.")
+    runs = report.get("sensitivity")
+    if report["schema_version"] != 1 or report.get("target") != "co2" or not isinstance(runs, list) or len(runs) != 5:
+        raise ValueError("Expected a CO2 schema-version-1 report with five sensitivity splits.")
+
+    def read_mae(run, name, seed):
+        metrics = run.get(name)
+        value = metrics.get("MAE") if isinstance(metrics, dict) else None
+        if type(value) not in (int, float) or not 0 <= value <= 1e9:
+            raise ValueError(f"Seed {seed}: {name} MAE must be a finite number between 0 and 1000000000.")
+        return value
+
+    points = []
+    seen = set()
+    for index, run in enumerate(runs, start=1):
+        seed = run.get("seed") if isinstance(run, dict) else None
+        if type(seed) is not int or not 0 <= seed < 2**32:
+            raise ValueError(f"Split {index}: seed must be a non-negative 32-bit integer.")
+        if seed in seen:
+            raise ValueError(f"Duplicate seed {seed}; each split must appear only once.")
+        seen.add(seed)
+        points.append((seed, read_mae(run, "selected_metrics", seed), read_mae(run, "baseline_metrics", seed)))
+    return sorted(points)
+
+
+def render(report):
+    points = sensitivity_points(report)
     maximum = max(max(model, median) for _, model, median in points)
-    if maximum > 1e9:
-        raise ValueError("Input scale is outside the CO2 demo chart range.")
     step = max(1, math.ceil(maximum / 4))
     limit = step * 4
     left, span = 90, 448
@@ -69,8 +86,11 @@ def main():
     parser.add_argument("report", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    result = render(json.loads(args.report.read_text(encoding="utf-8-sig")))
-    args.output.write_bytes(result.encode("utf-8"))
+    try:
+        result = render(json.loads(args.report.read_text(encoding="utf-8-sig")))
+        args.output.write_bytes(result.encode("utf-8"))
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"Chart error: {error}\n")
 
 
 if __name__ == "__main__":

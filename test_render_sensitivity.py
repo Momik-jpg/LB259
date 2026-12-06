@@ -1,0 +1,72 @@
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from xml.etree import ElementTree
+
+from tools.render_sensitivity import render
+
+
+def example_report():
+    return {
+        "schema_version": 1,
+        "target": "co2",
+        "sensitivity": [
+            {"seed": seed, "selected_metrics": {"MAE": float(seed)},
+             "baseline_metrics": {"MAE": float(seed + 2)}}
+            for seed in (84, 201, 17, 124, 42)
+        ],
+    }
+
+
+class SensitivityChartTests(unittest.TestCase):
+    def test_normal_report_produces_xml_and_stable_seed_order(self):
+        root = ElementTree.fromstring(render(example_report()))
+        description = root.find("{http://www.w3.org/2000/svg}desc").text
+        positions = [description.index(f"Seed {seed}:") for seed in (17, 42, 84, 124, 201)]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_five_rows_do_not_stand_for_five_splits_with_a_duplicate_seed(self):
+        report = example_report()
+        report["sensitivity"][-1]["seed"] = report["sensitivity"][0]["seed"]
+        with self.assertRaisesRegex(ValueError, "Duplicate seed"):
+            render(report)
+
+    def test_seed_and_error_values_have_the_expected_numeric_types(self):
+        for field, values in {
+            "seed": ("42", True, -1, 2**32),
+            "MAE": ("12", False, None, float("nan"), float("inf"), -1, 10**400),
+        }.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    report = copy.deepcopy(example_report())
+                    entry = report["sensitivity"][0]
+                    if field == "seed":
+                        entry[field] = value
+                    else:
+                        entry["selected_metrics"][field] = value
+                    with self.assertRaisesRegex(ValueError, "seed|MAE"):
+                        render(report)
+
+    def test_cli_reports_bad_input_without_replacing_the_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "report.json"
+            output_path = Path(directory) / "chart.svg"
+            report = example_report()
+            report["sensitivity"][0]["baseline_metrics"] = {}
+            input_path.write_text(json.dumps(report), encoding="utf-8")
+            output_path.write_bytes(b"previous chart")
+
+            result = subprocess.run(
+                [sys.executable, str(Path(__file__).parent / "tools" / "render_sensitivity.py"),
+                 str(input_path), str(output_path)],
+                capture_output=True, text=True, check=False, timeout=15,
+            )
+
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("MAE", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(output_path.read_bytes(), b"previous chart")
