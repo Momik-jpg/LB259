@@ -23,12 +23,14 @@ MAE ist der mittlere absolute Fehler. Die Fehlerwerte verwenden die Einheit des 
 
 ![Fünf Länderaufteilungen mit Modellwahl nach Validierungs-MAE je Zeile. Beim Test-MAE je Zeile gewinnt das Modell viermal; der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
 
-Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash oder PowerShell 7):
+Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash, PowerShell 7 oder Windows PowerShell 5.1):
 
 ```shell
 python validate_model.py --sensitivity --json > holdout.json
 python tools/render_sensitivity.py holdout.json plots/country-holdout-sensitivity.svg
 ```
+
+Der Renderer akzeptiert UTF-8 und UTF-16 mit BOM. Letzteres ist das [Weiterleitungsformat von Windows PowerShell 5.1](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding?view=powershell-5.1#character-encoding-in-windows-powershell).
 
 ## Inhalt
 

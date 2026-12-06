@@ -1,3 +1,4 @@
+import codecs
 import copy
 import json
 import subprocess
@@ -178,6 +179,26 @@ class SensitivityChartTests(unittest.TestCase):
                 self.assertIn("Duplicate JSON field", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(output_path.read_bytes(), b"previous chart")
+
+    def test_cli_renders_bom_tagged_utf16_reports_from_windows_redirects(self):
+        report = example_report()
+        report["fixture_note"] = "Länderaufteilung"
+        source = json.dumps(report, ensure_ascii=False, indent=2).replace("\n", "\r\n")
+        expected = render(report).encode("utf-8")
+        script = Path(__file__).parent / "tools" / "render_sensitivity.py"
+        for bom, encoding in ((codecs.BOM_UTF16_LE, "utf-16-le"), (codecs.BOM_UTF16_BE, "utf-16-be")):
+            with self.subTest(encoding=encoding), tempfile.TemporaryDirectory() as directory:
+                input_path = Path(directory) / "holdout.json"
+                output_path = Path(directory) / "chart.svg"
+                before = bom + source.encode(encoding)
+                input_path.write_bytes(before)
+                process = subprocess.run(
+                    [sys.executable, str(script), str(input_path), str(output_path)],
+                    capture_output=True, text=True, check=False, timeout=15,
+                )
+                self.assertEqual(process.returncode, 0, process.stderr)
+                self.assertEqual(input_path.read_bytes(), before)
+                self.assertEqual(output_path.read_bytes(), expected)
 
     def test_cli_reports_bad_input_without_replacing_the_output(self):
         with tempfile.TemporaryDirectory() as directory:

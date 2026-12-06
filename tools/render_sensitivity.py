@@ -1,6 +1,7 @@
 """Render the five CO2 country holdouts from a validate_model.py JSON report."""
 
 import argparse
+import codecs
 import json
 import math
 from decimal import Decimal
@@ -131,10 +132,10 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        result = render(json.loads(
-            args.report.read_text(encoding="utf-8-sig"),
-            object_pairs_hook=unique_report_fields,
-        ))
+        raw = args.report.read_bytes()
+        # Windows PowerShell 5.1 redirects text as UTF-16LE with a BOM.
+        encoding = "utf-16" if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
+        result = render(json.loads(raw.decode(encoding), object_pairs_hook=unique_report_fields))
         try:
             same_file = args.output.samefile(args.report)
         except FileNotFoundError:
