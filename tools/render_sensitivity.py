@@ -101,13 +101,25 @@ def render(report):
     return "\n".join(rows) + "\n"
 
 
+def unique_report_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("Duplicate JSON field in the report.")
+        fields[key] = value
+    return fields
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        result = render(json.loads(args.report.read_text(encoding="utf-8-sig")))
+        result = render(json.loads(
+            args.report.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=unique_report_fields,
+        ))
         try:
             same_file = args.output.samefile(args.report)
         except FileNotFoundError:

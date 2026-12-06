@@ -113,6 +113,30 @@ class SensitivityChartTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("different files", result.stderr)
 
+    def test_cli_rejects_duplicate_fields_without_replacing_an_existing_chart(self):
+        valid = json.dumps(example_report())
+        inputs = (
+            valid.replace('"target": "co2"', '"target": "co2", "target": "co2"', 1),
+            valid.replace('"MAE": 84.0', '"MAE": 800.0, "MAE": 84.0', 1),
+        )
+        for text in inputs:
+            with self.subTest(text=text[:80]), tempfile.TemporaryDirectory() as directory:
+                self.assertNotEqual(text, valid)
+                input_path = Path(directory) / "report.json"
+                output_path = Path(directory) / "chart.svg"
+                input_path.write_text(text, encoding="utf-8-sig")
+                output_path.write_bytes(b"previous chart")
+
+                result = subprocess.run(
+                    [sys.executable, str(Path(__file__).parent / "tools" / "render_sensitivity.py"),
+                     str(input_path), str(output_path)],
+                    capture_output=True, text=True, check=False, timeout=15,
+                )
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("Duplicate JSON field", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(output_path.read_bytes(), b"previous chart")
+
     def test_cli_reports_bad_input_without_replacing_the_output(self):
         with tempfile.TemporaryDirectory() as directory:
             input_path = Path(directory) / "report.json"
