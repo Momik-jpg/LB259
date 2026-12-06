@@ -1,0 +1,77 @@
+"""Render the five CO2 country holdouts from a validate_model.py JSON report."""
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+
+def render(report):
+    runs = report.get("sensitivity")
+    if report.get("schema_version") != 1 or report.get("target") != "co2" or not isinstance(runs, list) or len(runs) != 5:
+        raise ValueError("Expected a CO2 schema-version-1 report with five sensitivity splits.")
+    points = sorted(
+        (run["seed"], run["selected_metrics"]["MAE"], run["baseline_metrics"]["MAE"])
+        for run in runs
+    )
+    if any(not math.isfinite(v) or v < 0 for _, model, median in points for v in (model, median)):
+        raise ValueError("Each test MAE must be finite and non-negative.")
+    maximum = max(max(model, median) for _, model, median in points)
+    if maximum > 1e9:
+        raise ValueError("Input scale is outside the CO2 demo chart range.")
+    step = max(1, math.ceil(maximum / 4))
+    limit = step * 4
+    left, span = 90, 448
+    height = 170 + 56 * len(points)
+    rows = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" '
+        'role="img" aria-labelledby="title description">',
+        '<title id="title">Modell und Median in fünf Länderaufteilungen</title>',
+        '<desc id="description">Test-MAE je Zeile. Kürzer ist besser. '
+        + " ".join(f"Seed {seed}: Modell {model:.3f}, Median {median:.3f}." for seed, model, median in points)
+        + "</desc>",
+        f'<rect width="640" height="{height}" rx="15" fill="#f5f7fc"/>',
+        '<g font-family="Arial, sans-serif" fill="#17273c">',
+        '<text x="25" y="37" font-size="24" font-weight="700">Wie stabil ist der Modellvorteil?</text>',
+        '<text x="25" y="63" font-size="15">Test-MAE je Zeile · kürzer ist besser</text>',
+        '<rect x="25" y="82" width="15" height="12" rx="2" fill="#115caa"/>',
+        '<text x="48" y="93" font-size="15">Gewähltes Modell</text>',
+        '<rect x="220" y="82" width="15" height="12" rx="2" fill="#667486"/>',
+        '<text x="243" y="93" font-size="15">Konstanter Median</text>',
+        '<text x="25" y="122" font-size="14" font-weight="700">Seed</text>',
+    ]
+    for i in range(5):
+        x = left + span * i / 4
+        rows.append(f'<line x1="{x:g}" x2="{x:g}" y1="128" y2="{height - 53}" stroke="#d5deeb"/>')
+        rows.append(f'<text x="{x:g}" y="122" text-anchor="middle" font-size="12">{i * step}</text>')
+
+    for i, (seed, model, median) in enumerate(points):
+        y = 135 + i * 56
+        if median < model:
+            rows.append(f'<rect x="16" y="{y - 4}" width="608" height="46" rx="6" fill="#fff0cd"/>')
+        rows.append(f'<text x="25" y="{y + 23}" font-size="15" font-weight="700">{seed}</text>')
+        for value, dy, colour in ((model, 0, "#115caa"), (median, 19, "#667486")):
+            bar = span * value / limit
+            label = f"{value:.3f}".replace(".", ",")
+            rows.append(f'<rect x="{left}" y="{y + dy}" width="{bar:.2f}" height="14" rx="2" fill="{colour}"/>')
+            rows.append(f'<text x="{left + bar + 8:.2f}" y="{y + dy + 12}" font-size="13">{label}</text>')
+
+    rows.extend([
+        f'<text x="25" y="{height - 28}" font-size="13">Markiert: Median besser. Die Testländer überlappen.</text>',
+        "</g>",
+        "</svg>",
+    ])
+    return "\n".join(rows) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    result = render(json.loads(args.report.read_text(encoding="utf-8-sig")))
+    args.output.write_bytes(result.encode("utf-8"))
+
+
+if __name__ == "__main__":
+    main()

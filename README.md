@@ -79,6 +79,15 @@ Fehlerwerte sind in der Einheit des Zielfelds `co2` angegeben. Das Ergebnis geh�
 
 `python validate_model.py --sensitivity` wiederholt die Modellwahl auf fünf festgelegten Aufteilungen. In vier davon ist das ausgewählte Modell besser als der konstante Median. In der Aufteilung mit Seed 17 ist der Median jedoch deutlich besser (MAE 25,733 statt 48,556). Der Modell-MAE liegt je nach Aufteilung zwischen 16,698 und 69,617. Die Testgruppen überlappen; daraus lässt sich weder ein Konfidenzintervall noch eine globale Prognose ableiten.
 
+![Vergleich der fünf Länderaufteilungen: Das gewählte Modell erzielt in vier Aufteilungen den kleineren MAE, der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
+
+Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash oder PowerShell 7):
+
+```shell
+python validate_model.py --sensitivity --json > holdout.json
+python tools/render_sensitivity.py holdout.json plots/country-holdout-sensitivity.svg
+```
+
 ### Zusammenhang zwischen BIP und CO₂
 
 ![Regressionsdarstellung von BIP und CO₂-Emissionen](plots/gdp_vs_co2_regression.png)
