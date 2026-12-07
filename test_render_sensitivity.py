@@ -247,14 +247,20 @@ class SensitivityChartTests(unittest.TestCase):
 
     def test_median_advantage_is_labelled_without_relying_on_colour(self):
         report = example_report()
-        first, second = report["sensitivity"][:2]
+        first, second, third = report["sensitivity"][:3]
         first["selected_metrics"]["MAE"] = 12.10
         first["baseline_metrics"]["MAE"] = 12.0999
         second["selected_metrics"]["MAE"] = second["baseline_metrics"]["MAE"]
+        third["baseline_metrics"]["MAE"] = third["selected_metrics"]["MAE"] - 1
         root = ElementTree.fromstring(render(report))
         ns = {"svg": "http://www.w3.org/2000/svg"}
         labels = root.findall(".//svg:text", ns)
         self.assertEqual(sum(node.text == "Median besser" for node in labels), 1)
+        self.assertEqual(sum(node.text == "Median besser*" for node in labels), 1)
+        footnote = next(node for node in labels if (node.text or "").startswith("* "))
+        self.assertIn("Gleiche gerundete Anzeige", footnote.text)
+        self.assertIn("ungerundet tiefer", footnote.text)
+        self.assertLess(int(footnote.attrib["y"]), int(root.attrib["height"]))
         description = root.find("svg:desc", ns).text
         self.assertIn("Seed 84: Modell 12.100, Median 12.100. Median vor Rundung besser.", description)
         self.assertNotIn("Seed 201: Modell 203.000, Median 203.000. Median vor Rundung besser.", description)

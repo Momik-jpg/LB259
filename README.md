@@ -23,7 +23,7 @@ MAE ist der mittlere absolute Fehler. Die Fehlerwerte verwenden die Einheit des 
 
 ![Fünf Länderaufteilungen mit Modellwahl nach Validierungs-MAE je Zeile. Beim Test-MAE je Zeile gewinnt das Modell viermal; der Median gewinnt bei Seed 17.](plots/country-holdout-sensitivity.svg)
 
-Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash, PowerShell 7 oder Windows PowerShell 5.1):
+Die Grafik lässt sich aus dem JSON-Report neu erzeugen (Bash, PowerShell 7 oder Windows PowerShell 5.1). Ein Stern bei «Median besser» erklärt, wenn die gerundeten Zahlen gleich aussehen, der ungerundete Medianfehler aber tiefer ist:
 
 ```shell
 python validate_model.py --sensitivity --json > holdout.json

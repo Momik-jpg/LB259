@@ -81,7 +81,10 @@ def render(report):
     left = max(104, 25 + 10 * seed_digits)
     right = max(102, 16 + 9 * value_characters)
     span = width - left - right
-    height = 170 + 56 * len(points)
+    content_height = 170 + 56 * len(points)
+    rounded_wins = {seed for seed, model, median in points
+                    if median < model and value_label(median) == value_label(model)}
+    height = content_height + (18 if rounded_wins else 0)
     rows = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
         'role="img" aria-labelledby="title description">',
@@ -101,7 +104,7 @@ def render(report):
     ]
     for i in range(5):
         x = left + span * i / 4
-        rows.append(f'<line x1="{x:g}" x2="{x:g}" y1="128" y2="{height - 53}" stroke="#d5deeb"/>')
+        rows.append(f'<line x1="{x:g}" x2="{x:g}" y1="128" y2="{content_height - 53}" stroke="#d5deeb"/>')
         rows.append(f'<text x="{x:g}" y="122" text-anchor="middle" font-size="12">{tick_label(i)}</text>')
 
     for i, (seed, model, median) in enumerate(points):
@@ -110,7 +113,8 @@ def render(report):
             rows.append(f'<rect x="16" y="{y - 4}" width="608" height="46" rx="6" fill="#fff0cd"/>')
         rows.append(f'<text x="25" y="{y + 23}" font-size="15" font-weight="700">{seed}</text>')
         if median < model:
-            rows.append(f'<text x="25" y="{y + 39}" font-size="10" font-weight="700">Median besser</text>')
+            label = "Median besser*" if seed in rounded_wins else "Median besser"
+            rows.append(f'<text x="25" y="{y + 39}" font-size="10" font-weight="700">{label}</text>')
         for value, dy, colour in ((model, 0, "#115caa"), (median, 19, "#667486")):
             bar = span * (value / limit) if compact_scale else span * value / limit
             label = value_label(value).replace(".", ",")
@@ -118,11 +122,12 @@ def render(report):
             rows.append(f'<text x="{left + bar + 8:.2f}" y="{y + dy + 12}" font-size="13">{label}</text>')
 
     rows.extend([
-        f'<text x="25" y="{height - 31}" font-size="13">{selection}</text>',
-        f'<text x="25" y="{height - 13}" font-size="13">Beschriftet: Median besser. Die Testländer überlappen.</text>',
-        "</g>",
-        "</svg>",
+        f'<text x="25" y="{content_height - 31}" font-size="13">{selection}</text>',
+        f'<text x="25" y="{content_height - 13}" font-size="13">Beschriftet: Median besser. Die Testländer überlappen.</text>',
     ])
+    if rounded_wins:
+        rows.append(f'<text x="25" y="{height - 13}" font-size="13">* Gleiche gerundete Anzeige; der Median liegt ungerundet tiefer.</text>')
+    rows.extend(["</g>", "</svg>"])
     return "\n".join(rows) + "\n"
 
 
