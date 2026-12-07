@@ -31,6 +31,7 @@ python tools/render_sensitivity.py holdout.json plots/country-holdout-sensitivit
 ```
 
 Der Renderer akzeptiert UTF-8 und UTF-16 mit BOM. Letzteres ist das [Weiterleitungsformat von Windows PowerShell 5.1](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding?view=powershell-5.1#character-encoding-in-windows-powershell).
+Eine vorhandene Grafik wird erst ersetzt, wenn die neue Datei vollständig geschrieben ist. Scheitert das Schreiben, bleibt die bisherige SVG-Datei erhalten.
 
 ## Inhalt
 

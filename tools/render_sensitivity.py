@@ -4,6 +4,9 @@ import argparse
 import codecs
 import json
 import math
+import os
+import stat
+import tempfile
 from decimal import Decimal
 from pathlib import Path
 
@@ -140,6 +143,32 @@ def unique_report_fields(pairs):
     return fields
 
 
+def write_chart(output: Path, chart: bytes) -> None:
+    # Preserve an output symlink and stage beside its target, on the same volume.
+    target = output.resolve()
+    mode = None
+    try:
+        with target.open("r+b") as existing:
+            # Keep the previous write-permission check without truncating the chart.
+            mode = stat.S_IMODE(os.fstat(existing.fileno()).st_mode) & 0o777
+    except FileNotFoundError:
+        pass
+
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", prefix=".lb259-chart-", suffix=".tmp", dir=target.parent, delete=False
+        ) as staged:
+            temporary = Path(staged.name)
+            staged.write(chart)
+        if mode is not None and os.name != "nt":
+            temporary.chmod(mode)
+        temporary.replace(target)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
@@ -156,7 +185,7 @@ def main():
             same_file = False  # A chart may be generated for the first time.
         if same_file:
             raise ValueError("Report and chart output must be different files.")
-        args.output.write_bytes(result.encode("utf-8"))
+        write_chart(args.output, result.encode("utf-8"))
     except (OSError, ValueError) as error:
         parser.exit(2, f"Chart error: {error}\n")
 

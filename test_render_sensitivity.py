@@ -156,6 +156,62 @@ class SensitivityChartTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("different files", result.stderr)
 
+    @unittest.skipUnless(sys.platform == "linux", "uses the Linux process file-size limit")
+    def test_cli_leaves_the_previous_chart_intact_when_a_write_stops_partway(self):
+        script = Path(__file__).parent / "tools" / "render_sensitivity.py"
+        setup = (
+            "import resource, runpy, signal; "
+            "signal.signal(signal.SIGXFSZ, signal.SIG_IGN); "
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (512, 512)); "
+            f"runpy.run_path({str(script)!r}, run_name='__main__')"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            input_path = folder / "report.json"
+            output_path = folder / "chart.svg"
+            source = json.dumps(example_report()).encode("utf-8")
+            original = b'<svg xmlns="http://www.w3.org/2000/svg"><title>previous</title></svg>'
+            input_path.write_bytes(source)
+            output_path.write_bytes(original)
+            self.assertGreater(len(render(example_report()).encode("utf-8")), 512)
+
+            result = subprocess.run(
+                [sys.executable, "-c", setup, str(input_path), str(output_path)],
+                capture_output=True, text=True, check=False, timeout=15,
+            )
+
+            self.assertEqual(result.returncode, 2, result.stdout)
+            self.assertIn("Chart error", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(input_path.read_bytes(), source)
+            self.assertEqual(output_path.read_bytes(), original)
+            self.assertEqual(sorted(path.name for path in folder.iterdir()), ["chart.svg", "report.json"])
+
+    @unittest.skipUnless(sys.platform == "linux", "uses POSIX link and file permissions")
+    def test_cli_replaces_the_chart_target_without_removing_its_symlink(self):
+        script = Path(__file__).parent / "tools" / "render_sensitivity.py"
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            input_path = folder / "report.json"
+            output_path = folder / "chart.svg"
+            real_chart = folder / "published.svg"
+            input_path.write_text(json.dumps(example_report()), encoding="utf-8")
+            real_chart.write_bytes(b"previous chart")
+            real_chart.chmod(0o640)
+            output_path.symlink_to(real_chart.name)
+
+            result = subprocess.run(
+                [sys.executable, str(script), str(input_path), str(output_path)],
+                capture_output=True, text=True, check=False, timeout=15,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(output_path.is_symlink())
+            self.assertEqual(output_path.readlink(), Path(real_chart.name))
+            self.assertEqual(real_chart.read_bytes(), render(example_report()).encode("utf-8"))
+            self.assertEqual(real_chart.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(sorted(path.name for path in folder.iterdir()), ["chart.svg", "published.svg", "report.json"])
+
     def test_cli_rejects_duplicate_fields_without_replacing_an_existing_chart(self):
         valid = json.dumps(example_report())
         inputs = (
