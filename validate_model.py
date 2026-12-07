@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from collections import Counter
 import hashlib
 import json
 import math
@@ -324,6 +325,7 @@ class HoldoutResult:
     validation_scores: dict[str, float]
     splits: tuple[tuple[int, int], ...]
     test_countries: tuple[str, ...]
+    countries_by_split: dict[str, dict[str, int]]
     split_sha256: str
     country_errors: tuple[CountryError, ...]
     selected_metrics: dict[str, float | None]
@@ -369,6 +371,10 @@ def evaluate_holdout(
         validation_scores=validation_scores,
         splits=tuple((len(indices), len(set(countries[indices]))) for indices in (train, validation, test)),
         test_countries=tuple(sorted(set(countries[test]))),
+        countries_by_split={
+            role: dict(sorted(Counter(str(country) for country in countries[indices]).items()))
+            for role, indices in (("train", train), ("validation", validation), ("test", test))
+        },
         split_sha256=split_fingerprint(train, validation, test),
         country_errors=country_errors(y[test], selected_predictions, baseline_predictions, countries[test]),
         selected_metrics=test_metrics(selected_predictions),

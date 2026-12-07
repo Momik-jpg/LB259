@@ -1,4 +1,5 @@
 import csv
+from collections import Counter
 import hashlib
 import json
 import platform
@@ -321,6 +322,33 @@ class CountrySplitTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_json_exposes_disjoint_country_assignments_and_counts_for_every_split(self):
+        script = Path(__file__).with_name("validate_model.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "--sensitivity", "--json"],
+            check=True, capture_output=True, encoding="utf-8", timeout=25,
+        )
+        payload = json.loads(result.stdout)
+        _, _, countries = load_data()
+        for holdout in (payload["default_holdout"], *payload["sensitivity"]):
+            with self.subTest(seed=holdout["seed"]):
+                members = holdout["countries_by_split"]
+                self.assertEqual(list(members), ["train", "validation", "test"])
+                seen = set()
+                for role, indices, (rows, groups) in zip(
+                    members, split_by_country(countries, holdout["seed"]), holdout["splits"],
+                    strict=True,
+                ):
+                    self.assertEqual(members[role], Counter(countries[indices]))
+                    self.assertTrue(seen.isdisjoint(members[role]))
+                    seen.update(members[role])
+                    self.assertEqual(len(members[role]), groups)
+                    self.assertEqual(sum(members[role].values()), rows)
+                self.assertEqual(seen, set(countries))
+                self.assertEqual(members["test"], {
+                    row["country"]: row["rows"] for row in holdout["country_errors"]
+                })
+
     def test_country_breakdown_aggregates_to_claimed_metrics_on_every_holdout(self):
         script = Path(__file__).with_name("validate_model.py")
         result = subprocess.run(
