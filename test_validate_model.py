@@ -118,6 +118,27 @@ class DataLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"CSV records 1 and 7 repeat the same country and year \(2020\)"):
             self.load_rows(rows, include_year=True)
 
+    def test_csv_year_fixes_point_to_physical_lines_after_multiline_cells(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "multiline.csv"
+            for second_year, diagnostic in (
+                ("2020", "The records end at physical lines 3 and 6"),
+                ("2020.5", "The record ends at physical line 6"),
+            ):
+                with self.subTest(second_year=second_year):
+                    with path.open("w", encoding="utf-8", newline="") as out:
+                        writer = csv.writer(out)
+                        writer.writerow(("country", "year", *FEATURES, TARGET, "note"))
+                        writer.writerow(("Fixture Land", "2020", *([1] * len(FEATURES)), 2,
+                                         "first line\nfirst continuation"))
+                        out.write("\r\n")
+                        writer.writerow(("Fixture Land", second_year, *([1] * len(FEATURES)), 2,
+                                         "second line\nsecond continuation"))
+                    original = path.read_bytes()
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        load_data(path)
+                    self.assertEqual(path.read_bytes(), original)
+
     def test_other_years_and_countries_remain_separate_observations(self):
         rows = [{**row, "year": 2020} for row in self.valid_rows()]
         rows.append({**rows[0], "year": 2021})

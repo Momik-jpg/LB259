@@ -86,7 +86,7 @@ def load_data_with_quality(
     country_labels: dict[str, str] = {}
     country_by_iso: dict[str, str] = {}
     iso_by_country: dict[str, str] = {}
-    country_year_records: dict[tuple[str, int], int] = {}
+    country_year_records: dict[tuple[str, int], tuple[int, int]] = {}
     records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
     source_digest = hashlib.sha256()
@@ -178,12 +178,18 @@ def load_data_with_quality(
                 is_year_number = 1 <= len(year_text) <= 4 and year_text.isascii() and year_text.isdecimal()
                 year = int(year_text) if is_year_number else 0
                 if year == 0:
-                    raise ValueError(f"CSV record {records_read} has an invalid year; use a whole year from 1 to 9999.")
-                previous_record = country_year_records.setdefault((key, year), records_read)
+                    raise ValueError(
+                        f"CSV record {records_read} has an invalid year; use a whole year from 1 to 9999. "
+                        f"The record ends at physical line {physical_line}."
+                    )
+                previous_record, previous_line = country_year_records.setdefault(
+                    (key, year), (records_read, physical_line)
+                )
                 if previous_record != records_read:
                     raise ValueError(
                         f"CSV records {previous_record} and {records_read} repeat the same country and year ({year}). "
-                        "Keep one observation per country and year before validation."
+                        "Keep one observation per country and year before validation. "
+                        f"The records end at physical lines {previous_line} and {physical_line}."
                     )
             features.append(values)
             targets.append(target)
