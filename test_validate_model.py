@@ -1,3 +1,4 @@
+import codecs
 import csv
 from collections import Counter
 import hashlib
@@ -39,6 +40,55 @@ class DataLoadingTests(unittest.TestCase):
             {"country": f"Country {index}", **{name: index + 1 for name in FEATURES}, TARGET: index + 2}
             for index in range(6)
         ]
+
+    def test_utf16_exports_preserve_data_and_exact_byte_fingerprint(self):
+        content = (
+            "country;population;gdp;energy_per_capita;methane;co2\r\n"
+            '"Land Ä\nNord";1,5;2;3;4;5\r'
+            + "".join(f"Land {index};{index + 1};2;3;4;5\r\n" for index in range(5))
+        )
+        exports = {
+            "UTF-8": content.encode("utf-8"),
+            "UTF-8 BOM": codecs.BOM_UTF8 + content.encode("utf-8"),
+            "UTF-16 LE": codecs.BOM_UTF16_LE + content.encode("utf-16-le"),
+            "UTF-16 BE": codecs.BOM_UTF16_BE + content.encode("utf-16-be"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.csv"
+            reference = None
+            for style, original in exports.items():
+                with self.subTest(style=style):
+                    path.write_bytes(original)
+                    x, y, groups, quality = load_data_with_quality(path, csv_style="semicolon-comma", strict_input=True)
+                    self.assertEqual(groups[0], "Land Ä Nord")
+                    self.assertEqual(x[0, 0], 1.5)
+                    self.assertEqual((quality.records_read, quality.records_used), (6, 6))
+                    self.assertEqual(quality.source_sha256, hashlib.sha256(original).hexdigest())
+                    self.assertEqual(path.read_bytes(), original)
+                    result = (x.tolist(), y.tolist(), groups.tolist())
+                    if reference is None:
+                        reference = result
+                    self.assertEqual(result, reference)
+
+    def test_cli_unsupported_encoding_has_an_actionable_error_without_a_report(self):
+        content = "country,population,gdp,energy_per_capita,methane,co2\nÄ,1,2,3,4,5\n"
+        for original in (
+            codecs.BOM_UTF32_LE + content.encode("utf-32-le"),
+            codecs.BOM_UTF32_BE + content.encode("utf-32-be"),
+            content.encode("cp1252"),
+            codecs.BOM_UTF16_LE + content.encode("utf-16-le") + b"\x01",
+        ):
+            with self.subTest(prefix=original[:4]), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "sample.csv"
+                path.write_bytes(original)
+                result = subprocess.run(
+                    [sys.executable, "validate_model.py", "--data", str(path), "--json"],
+                    cwd=Path(__file__).parent, text=True, encoding="utf-8", capture_output=True, timeout=25,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("Save the CSV as UTF-8", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
 
     def test_unrepresentable_nonzero_numbers_are_not_silently_kept_as_zero(self):
         for style, delimiter, bad_number, zero in (

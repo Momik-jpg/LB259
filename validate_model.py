@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import csv
 from collections import Counter
+from contextlib import contextmanager
 import hashlib
+import io
 import json
 import math
 import platform
@@ -75,6 +78,29 @@ def load_data(data_path: Path = DATA_PATH) -> tuple[np.ndarray, np.ndarray, np.n
     return x, y, countries
 
 
+@contextmanager
+def open_csv_source(path: Path):
+    # Keep byte order explicit so hashing the unmodified decoded lines gives
+    # the exact source bytes, including any BOM and original line endings.
+    encoding_error = "Save the CSV as UTF-8 (with or without a BOM), or as UTF-16 with a BOM."
+    with path.open("rb") as binary:
+        prefix = binary.read(4)
+        binary.seek(0)
+        if prefix.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+            raise ValueError(encoding_error)
+        if prefix.startswith(codecs.BOM_UTF16_LE):
+            encoding = "utf-16-le"
+        elif prefix.startswith(codecs.BOM_UTF16_BE):
+            encoding = "utf-16-be"
+        else:
+            encoding = "utf-8"
+        with io.TextIOWrapper(binary, encoding=encoding, newline="") as source:
+            try:
+                yield source, encoding
+            except UnicodeDecodeError as error:
+                raise ValueError(encoding_error) from error
+
+
 def load_data_with_quality(
     data_path: Path = DATA_PATH,
     *,
@@ -104,13 +130,13 @@ def load_data_with_quality(
         # detected the fault, rather than treating the record index as a line.
         return csv.Error(f"near physical line {physical_line}: {error}")
 
-    with data_path.open(encoding="utf-8", newline="") as source:
+    with open_csv_source(data_path) as (source, encoding):
         def source_lines():
             nonlocal physical_line
-            # Retain the exact UTF-8 bytes (BOM and line endings included) in
+            # Retain the exact source bytes (BOM and line endings included) in
             # the digest, but do not pass a leading BOM to the CSV parser.
             for physical_line, line in enumerate(source, start=1):
-                source_digest.update(line.encode("utf-8"))
+                source_digest.update(line.encode(encoding))
                 yield line.removeprefix("\ufeff") if physical_line == 1 else line
 
         reader = csv.DictReader(source_lines(), delimiter=delimiter, strict=True)
