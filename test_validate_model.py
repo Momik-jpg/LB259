@@ -455,6 +455,9 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(strict.stdout, "")
             self.assertIn("5 of 11 CSV records were excluded", strict.stderr)
             self.assertIn("missing country: 1, invalid numeric values: 2, wrong field count: 2", strict.stderr)
+            self.assertIn("record 7 ends at physical line 9: missing country", strict.stderr)
+            self.assertIn("record 8 ends at physical line 10: invalid numeric values", strict.stderr)
+            self.assertIn("record 11 ends at physical line 13: wrong field count", strict.stderr)
             self.assertNotIn("private-local-value", strict.stderr)
         data = json.loads(result.stdout)
         self.assertEqual(data["input_quality"], {
@@ -465,6 +468,38 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(sum(split[0] for split in data["default_holdout"]["splits"]), 6)
         self.assertNotIn("private-local-value", result.stdout)
         self.assertNotIn(str(path), result.stdout)
+
+    def test_strict_input_explains_exclusions_even_below_country_minimum(self):
+        script = Path(__file__).with_name("validate_model.py")
+        rows = DataLoadingTests.valid_rows()[:5]
+        rows[0]["country"] = "Country\r\n0"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "private-fixture-name.csv"
+            with path.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=["country", *FEATURES, TARGET])
+                writer.writeheader()
+                writer.writerows(rows)
+                writer.writerows({**rows[1], TARGET: "private-local-value"} for _ in range(8))
+
+            def call(*options):
+                return subprocess.run(
+                    [sys.executable, str(script), "--data", str(path), "--json", *options],
+                    capture_output=True, encoding="utf-8", timeout=25,
+                )
+
+            default = call()
+            self.assertEqual(default.returncode, 2)
+            self.assertIn("At least six countries", default.stderr)
+            strict = call("--strict-input")
+            self.assertEqual(strict.returncode, 2)
+            self.assertEqual(strict.stdout, "")
+            self.assertIn("8 of 13 CSV records were excluded", strict.stderr)
+            self.assertIn("record 6 ends at physical line 8: invalid numeric values", strict.stderr)
+            self.assertIn("record 10 ends at physical line 12: invalid numeric values", strict.stderr)
+            self.assertNotIn("physical line 13", strict.stderr)
+            self.assertIn("3 more excluded records", strict.stderr)
+            self.assertNotIn("private-local-value", strict.stderr)
+            self.assertNotIn(str(path), strict.stderr)
 
     def test_cli_rejects_invalid_csv_quoting_without_printing_a_partial_report(self):
         script = Path(__file__).with_name("validate_model.py")

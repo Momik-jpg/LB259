@@ -42,6 +42,7 @@ CSV_NUMBER = {
 MAX_MODEL_MAGNITUDE = float(np.finfo(np.float32).max)
 MIN_NORMAL_SQUARE_ROOT = math.sqrt(np.finfo(np.float64).tiny)
 RELATIVE_CENTERING_LIMIT = math.sqrt(np.finfo(np.float64).eps)
+STRICT_EXCLUSION_EXAMPLES = 5
 
 
 def parse_csv_number(value: str, decimal_mark: str) -> float:
@@ -78,6 +79,7 @@ def load_data_with_quality(
     data_path: Path = DATA_PATH,
     *,
     csv_style: str = "standard",
+    strict_input: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, InputQuality]:
     delimiter, decimal_mark = CSV_STYLES[csv_style]
     features: list[list[float]] = []
@@ -91,6 +93,11 @@ def load_data_with_quality(
 
     source_digest = hashlib.sha256()
     physical_line = 0
+    excluded_examples: list[str] = []
+
+    def note_excluded(reason: str) -> None:
+        if strict_input and len(excluded_examples) < STRICT_EXCLUSION_EXAMPLES:
+            excluded_examples.append(f"record {records_read} ends at physical line {physical_line}: {reason}")
 
     def located_csv_error(error: csv.Error) -> csv.Error:
         # A single CSV record can span several lines. Report where the parser
@@ -135,19 +142,23 @@ def load_data_with_quality(
             # fields with None. Neither is the same as an empty CSV cell.
             if None in row or any(value is None for value in row.values()):
                 invalid_row_shape += 1
+                note_excluded("wrong field count")
                 continue
             country = normalize_country_label(row.get("country") or "")
             if not country:
                 missing_country += 1
+                note_excluded("missing country")
                 continue
             try:
                 values = [parse_csv_number(row[name], decimal_mark) for name in FEATURES]
                 target = parse_csv_number(row[TARGET], decimal_mark)
             except (KeyError, TypeError, ValueError):
                 invalid_numeric += 1
+                note_excluded("invalid numeric values")
                 continue
             if not np.isfinite(values).all() or not np.isfinite(target):
                 invalid_numeric += 1
+                note_excluded("invalid numeric values")
                 continue
             if any(abs(value) > MAX_MODEL_MAGNITUDE for value in (*values, target)):
                 raise ValueError(
@@ -195,6 +206,19 @@ def load_data_with_quality(
             targets.append(target)
             countries.append(country_labels.setdefault(key, country))
 
+    excluded = records_read - len(targets)
+    if strict_input and excluded:
+        locations = "\n".join(f"- {example}" for example in excluded_examples)
+        remaining = excluded - len(excluded_examples)
+        if remaining:
+            noun = "record" if remaining == 1 else "records"
+            locations += f"\n- {remaining} more excluded {noun}"
+        raise ValueError(
+            f"{excluded} of {records_read} CSV records were excluded "
+            f"(missing country: {missing_country}, invalid numeric values: {invalid_numeric}, "
+            f"wrong field count: {invalid_row_shape}). Fix the input before strict validation.\n"
+            f"{locations}"
+        )
     if len(set(countries)) < 6:
         raise ValueError("At least six countries are required for grouped validation.")
     quality = InputQuality(
@@ -405,20 +429,13 @@ def main() -> None:
     )
     args = parser.parse_args()
     try:
-        x, y, countries, quality = load_data_with_quality(args.data, csv_style=args.csv_style)
+        x, y, countries, quality = load_data_with_quality(
+            args.data, csv_style=args.csv_style, strict_input=args.strict_input
+        )
     except csv.Error as error:
         parser.exit(2, f"CSV structure error: {error}\n")
     except (OSError, ValueError) as error:
         parser.exit(2, f"Input error: {error}\n")
-
-    excluded = quality.records_read - quality.records_used
-    if args.strict_input and excluded:
-        parser.exit(
-            2,
-            f"Input error: {excluded} of {quality.records_read} CSV records were excluded "
-            f"(missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric}, "
-            f"wrong field count: {quality.invalid_row_shape}). Fix the input before strict validation.\n",
-        )
 
     def evaluate(seed: int) -> HoldoutResult:
         return evaluate_holdout(x, y, countries, seed, selection_metric=args.selection_metric)
