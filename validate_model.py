@@ -392,6 +392,7 @@ def main() -> None:
         help="Weight each validation row (default) or each validation country equally for model selection",
     )
     parser.add_argument("--json", action="store_true", help="Write a machine-readable report to stdout")
+    parser.add_argument("--strict-input", action="store_true", help="Fail before training if any CSV data record was excluded")
     parser.add_argument(
         "--csv-style", choices=CSV_STYLES, default="standard",
         help="Select separators explicitly for spreadsheet exports (default: comma-delimited, decimal dot)"
@@ -403,6 +404,15 @@ def main() -> None:
         parser.exit(2, f"CSV structure error: {error}\n")
     except (OSError, ValueError) as error:
         parser.exit(2, f"Input error: {error}\n")
+
+    excluded = quality.records_read - quality.records_used
+    if args.strict_input and excluded:
+        parser.exit(
+            2,
+            f"Input error: {excluded} of {quality.records_read} CSV records were excluded "
+            f"(missing country: {quality.missing_country}, invalid numeric values: {quality.invalid_numeric}, "
+            f"wrong field count: {quality.invalid_row_shape}). Fix the input before strict validation.\n",
+        )
 
     def evaluate(seed: int) -> HoldoutResult:
         return evaluate_holdout(x, y, countries, seed, selection_metric=args.selection_metric)

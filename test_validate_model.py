@@ -426,6 +426,15 @@ class ReportTests(unittest.TestCase):
                 [sys.executable, str(script), "--data", str(path), "--json"],
                 check=True, capture_output=True, text=True, timeout=25,
             )
+            strict = subprocess.run(
+                [sys.executable, str(script), "--data", str(path), "--json", "--strict-input"],
+                capture_output=True, text=True, timeout=25,
+            )
+            self.assertEqual(strict.returncode, 2)
+            self.assertEqual(strict.stdout, "")
+            self.assertIn("5 of 11 CSV records were excluded", strict.stderr)
+            self.assertIn("missing country: 1, invalid numeric values: 2, wrong field count: 2", strict.stderr)
+            self.assertNotIn("private-local-value", strict.stderr)
         data = json.loads(result.stdout)
         self.assertEqual(data["input_quality"], {
             "records_read": 11, "records_used": 6, "missing_country": 1, "invalid_numeric": 2,
