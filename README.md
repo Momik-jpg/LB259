@@ -70,6 +70,15 @@ Mit `python validate_model.py --by-country` zeigt der Textbericht für den Stand
 
 Standardmässig wählt der zeilengewichtete Validierungs-MAE das Modell. Mit `python validate_model.py --selection-metric country-mae --sensitivity` haben alle Länder der Validierungsgruppe bei der Modellwahl dasselbe Gewicht, auch wenn sie unterschiedlich viele Jahre abdecken. Trainings-, Validierungs- und Testgruppen bleiben gleich; die Testdaten entscheiden nicht über das Modell. Der JSON-Bericht kennzeichnet die alternative Wahl mit `"selection_metric": "country-mae"`; fehlt das Feld, gilt der bisherige Zeilen-MAE. Die Grafik nennt dieses Wahlkriterium separat vom dargestellten Test-MAE je Zeile. Für die alternative Variante den JSON-Report mit `--selection-metric country-mae` erzeugen und ihn mit demselben Renderer in eine separate SVG-Datei umwandeln.
 
+Im enthaltenen Demo-Sample bleiben alle fünf Aufteilungen identisch, aber die Modellwahl ändert sich in zwei Fällen. Die Pfeile zeigen den Wechsel von Zeilen- zu Ländergewichtung bei der **Validierung**; die gemeldeten Fehler stammen jeweils aus derselben zurückgehaltenen Testgruppe.
+
+| Seed | Gewähltes Modell | Test-MAE je Zeile | Test-MAE je Land |
+| --- | --- | ---: | ---: |
+| 84 | Baum Tiefe 2 → Baum Tiefe 6 | 54,408 → 52,007 | 50,703 → 46,870 |
+| 124 | Baum Tiefe 6 → Linear | 42,856 → 72,309 | 30,117 → 49,858 |
+
+Bei den übrigen drei Aufteilungen bleibt die Wahl gleich. Das Beispiel zeigt, dass die alternative Gewichtung die Modellwahl beeinflussen kann, aber den Testfehler nicht durchgehend senkt.
+
 ## Automatisierte Prüfungen
 
 ```shell
