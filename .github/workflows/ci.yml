@@ -18,7 +18,34 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-validate.txt
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements-validate.txt
       - run: python -m unittest discover -v
-      - run: python validate_model.py
+      - run: python validate_model.py --strict-input --sensitivity
+      - name: Export bundled-sample reports for both selection metrics
+        run: |
+          python validate_model.py --strict-input --sensitivity --json > "$RUNNER_TEMP/country-holdout.json"
+          python validate_model.py --strict-input --sensitivity --json --selection-metric country-mae > "$RUNNER_TEMP/country-holdout-equal-country.json"
+      - name: Check the README chart against the fresh holdout report
+        run: |
+          python tools/render_sensitivity.py "$RUNNER_TEMP/country-holdout.json" "$RUNNER_TEMP/holdout-chart.svg"
+          if ! cmp -s plots/country-holdout-sensitivity.svg "$RUNNER_TEMP/holdout-chart.svg"; then
+            echo "::error::The README chart does not match the bundled-sample report. Recreate it using the README commands."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: co2-country-holdout
+          path: |
+            ${{ runner.temp }}/country-holdout.json
+            ${{ runner.temp }}/country-holdout-equal-country.json
+          if-no-files-found: error
+          retention-days: 14
+      - run: python -m pip install -r requirements.txt
+      - name: Execute notebooks without a display
+        env:
+          MPLBACKEND: Agg
+        run: python -m nbconvert --to notebook --execute --output-dir "$RUNNER_TEMP" --ExecutePreprocessor.timeout=120 ./*.ipynb
