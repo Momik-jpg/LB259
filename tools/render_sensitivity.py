@@ -60,7 +60,9 @@ def render(report):
         limit = step * 4
 
     def value_label(value):
-        return f"{value:.3g}" if compact_scale else f"{value:.3f}"
+        # A small positive MAE must remain distinct from zero even if other
+        # runs require an ordinary, much larger axis.
+        return f"{value:.3g}" if compact_scale or 0 < value < 0.001 else f"{value:.3f}"
 
     def describe(seed, model, median):
         model_label, median_label = value_label(model), value_label(median)
