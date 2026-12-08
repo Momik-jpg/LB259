@@ -3,6 +3,7 @@ import csv
 from collections import Counter
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -89,6 +90,34 @@ class DataLoadingTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn("Save the CSV as UTF-8", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
+
+    def test_text_report_survives_country_names_outside_the_output_encoding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "countries.csv"
+            rows = [
+                {"country": f"日本 {index}", **{name: index + 1 for name in FEATURES}, TARGET: index + 2}
+                for index in range(12)
+            ]
+            with path.open("w", encoding="utf-8", newline="") as output:
+                writer = csv.DictWriter(output, fieldnames=["country", *FEATURES, TARGET])
+                writer.writeheader()
+                writer.writerows(rows)
+
+            command = [
+                sys.executable, str(Path(__file__).with_name("validate_model.py")),
+                "--data", str(path), "--by-country",
+            ]
+            for encoding, label in (("cp1252", r"\u65e5\u672c"), ("utf-8", "日本")):
+                with self.subTest(encoding=encoding):
+                    result = subprocess.run(
+                        command, env={**os.environ, "PYTHONIOENCODING": f"{encoding}:strict"},
+                        capture_output=True, encoding=encoding, timeout=25,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    self.assertIn(f"held-out countries: {label}", result.stdout)
+                    self.assertIn("Default holdout by country:", result.stdout)
+                    self.assertIn(f"\n{label}", result.stdout)
 
     def test_unrepresentable_nonzero_numbers_are_not_silently_kept_as_zero(self):
         for style, delimiter, bad_number, zero in (
