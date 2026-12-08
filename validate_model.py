@@ -11,6 +11,7 @@ import json
 import math
 import platform
 import re
+import sys
 import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -489,6 +490,10 @@ def main() -> None:
             payload["selection_metric"] = args.selection_metric
         print(json.dumps(payload, indent=2, allow_nan=False))
         return
+
+    # Keep the caller's text encoding and escape only characters it cannot represent.
+    if isinstance(sys.stdout, io.TextIOWrapper) and sys.stdout.errors == "strict":
+        sys.stdout.reconfigure(errors="backslashreplace")
 
     print(f"CSV source SHA-256: {quality.source_sha256}")
     print(f"CSV records used: {quality.records_used}/{quality.records_read}"
