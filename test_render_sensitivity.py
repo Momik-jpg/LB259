@@ -102,6 +102,19 @@ class SensitivityChartTests(unittest.TestCase):
         self.assertEqual(len(bars), 5)
         self.assertTrue(all(float(bar.get("width")) > 300 for bar in bars))
 
+    def test_small_positive_errors_are_not_labelled_zero_on_a_large_axis(self):
+        report = example_report()
+        run = report["sensitivity"][0]
+        run["selected_metrics"]["MAE"] = 0.0004
+        run["baseline_metrics"]["MAE"] = 0.0002
+        root = ElementTree.fromstring(render(report))
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        labels = [node.text for node in root.findall(".//svg:text", ns)]
+        description = root.find("svg:desc", ns).text
+        self.assertIn("0,0004", labels)
+        self.assertIn("0,0002", labels)
+        self.assertIn("Seed 84: Modell 0.0004, Median 0.0002. Median besser.", description)
+
     def test_smallest_positive_error_keeps_finite_coordinates_and_zero_tick(self):
         report = example_report()
         for run in report["sensitivity"]:
