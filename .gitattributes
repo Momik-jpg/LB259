@@ -1,0 +1,3 @@
+# Keep the bundled sample checksum and generated chart stable across checkouts.
+/data/co2_clean_1000.csv text eol=lf
+/plots/country-holdout-sensitivity.svg text eol=lf
