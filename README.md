@@ -90,6 +90,10 @@ python -m unittest discover -v
 
 Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen. Unterschiede in Gross-/Kleinschreibung, Leerzeichen und Unicode-Darstellung bilden keine zusätzlichen Ländergruppen. Solche Unterschiede ändern auch nicht, welche Länder bei gleicher Startzahl für Training, Validierung und Test ausgewählt werden. Wenn die CSV eine optionale Spalte `iso_code` enthält, prüft das Skript die Zuordnung zwischen dreibuchstabigem Code und normalisiertem Ländernamen. Ein Code mit mehreren Namen oder ein Name mit mehreren Codes stoppt die Validierung, bevor dieselbe Ländergruppe unter zwei Bezeichnungen in getrennten Prüfmengen landen kann. Fehlende Codes und die Platzhalter `NAN`, `UNK` und `XXX` werden ignoriert. Ohne passenden Code müssen unterschiedliche Bezeichnungen weiterhin vorab vereinheitlicht werden.
 
+Bei einem fehlerhaft geschriebenen `iso_code` nennt die Validierung den
+Datensatz und seine physische Endzeile. Ein regulärer Code besteht nach der
+Unicode-Normalisierung aus drei ASCII-Buchstaben.
+
 Vor dem Einlesen einer vollständigen OWID-Tabelle entferne Sammelzeilen wie Weltregionen, Einkommensgruppen und historische Entitäten. Eigene `OWID_…`-Codes werden nicht als Ländergruppen akzeptiert, ausser dem von OWID dokumentierten `OWID_KOS` für Kosovo; das Skript meldet den betroffenen Datensatz, statt ihn still zu entfernen. Ohne Code kann das Skript Sammelzeilen nicht erkennen. [OWID erklärt die Entitätscodes](https://github.com/owid/skills/blob/main/skills/owid/references/data-api.md#the-code-column).
 
 Für Tabellenexporte mit Semikolon und Dezimalkomma verwende
