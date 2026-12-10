@@ -113,8 +113,8 @@ def load_data_with_quality(
     targets: list[float] = []
     countries: list[str] = []
     country_labels: dict[str, str] = {}
-    country_by_iso: dict[str, str] = {}
-    iso_by_country: dict[str, str] = {}
+    country_by_iso: dict[str, tuple[str, int, int]] = {}
+    iso_by_country: dict[str, tuple[str, int, int]] = {}
     country_year_records: dict[tuple[str, int], tuple[int, int]] = {}
     records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
@@ -215,10 +215,19 @@ def load_data_with_quality(
                     f"The record ends at physical line {physical_line}."
                 )
             if not missing_code:
-                if country_by_iso.setdefault(code, key) != key:
-                    raise ValueError("Same ISO code has multiple country labels. Standardize them before validation.")
-                if iso_by_country.setdefault(key, code) != code:
-                    raise ValueError("Same country label has multiple ISO codes. Resolve them before validation.")
+                for mapping, lookup, value, message in (
+                    (country_by_iso, code, key, "Same ISO code has multiple country labels."),
+                    (iso_by_country, key, code, "Same country label has multiple ISO codes."),
+                ):
+                    previous, first_record, first_line = mapping.setdefault(
+                        lookup, (value, records_read, physical_line)
+                    )
+                    if previous != value:
+                        raise ValueError(
+                            f"{message} CSV records {first_record} and {records_read} "
+                            f"end at physical lines {first_line} and {physical_line}. "
+                            "Resolve the conflict before validation."
+                        )
             if has_year:
                 year_text = unicodedata.normalize("NFKC", row["year"]).strip()
                 is_year_number = 1 <= len(year_text) <= 4 and year_text.isascii() and year_text.isdecimal()

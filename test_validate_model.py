@@ -143,16 +143,22 @@ class DataLoadingTests(unittest.TestCase):
 
     def test_same_iso_cannot_form_two_heldout_groups(self):
         rows = self.valid_rows()
-        rows[0].update(country="Germany", iso_code="DEU")
+        rows[0].update(country="Demo\nCountry", iso_code="DEU")
         rows.append({**rows[0], "country": "Deutschland", "iso_code": " deu "})
-        with self.assertRaisesRegex(ValueError, "Same ISO code has multiple country labels"):
+        with self.assertRaisesRegex(
+            ValueError,
+            "Same ISO code has multiple country labels.*CSV records 1 and 7 end at physical lines 3 and 9",
+        ):
             self.load_rows(rows, include_iso=True)
 
     def test_single_country_label_cannot_merge_multiple_iso_codes(self):
         rows = self.valid_rows()
-        rows[0].update(country="Sample Republic", iso_code="DEU")
+        rows[0].update(country="Sample\nRepublic", iso_code="DEU")
         rows.append({**rows[0], "country": " sample republic ", "iso_code": "bel"})
-        with self.assertRaisesRegex(ValueError, "Same country label has multiple ISO codes"):
+        with self.assertRaisesRegex(
+            ValueError,
+            "Same country label has multiple ISO codes.*CSV records 1 and 7 end at physical lines 3 and 9",
+        ):
             self.load_rows(rows, include_iso=True)
 
     def test_compatible_iso_spelling_and_missing_codes_remain_in_input(self):

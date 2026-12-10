@@ -90,7 +90,9 @@ python -m unittest discover -v
 
 Die Tests prüfen fehlende Ländernamen, numerisch ungültige Zeilen und die vollständige, reproduzierbare Trennung der Ländergruppen. Zeilen ohne Ländernamen werden übersprungen. Unterschiede in Gross-/Kleinschreibung, Leerzeichen und Unicode-Darstellung bilden keine zusätzlichen Ländergruppen. Solche Unterschiede ändern auch nicht, welche Länder bei gleicher Startzahl für Training, Validierung und Test ausgewählt werden. Wenn die CSV eine optionale Spalte `iso_code` enthält, prüft das Skript die Zuordnung zwischen dreibuchstabigem Code und normalisiertem Ländernamen. Ein Code mit mehreren Namen oder ein Name mit mehreren Codes stoppt die Validierung, bevor dieselbe Ländergruppe unter zwei Bezeichnungen in getrennten Prüfmengen landen kann. Fehlende Codes und die Platzhalter `NAN`, `UNK` und `XXX` werden ignoriert. Ohne passenden Code müssen unterschiedliche Bezeichnungen weiterhin vorab vereinheitlicht werden.
 
-Bei einem fehlerhaft geschriebenen `iso_code` nennt die Validierung den
+Bei einer widersprüchlichen Zuordnung von Code und Ländername nennt die
+Validierung beide Datensatznummern und die physischen Zeilen, an denen die
+Datensätze enden. Bei einem fehlerhaft geschriebenen `iso_code` nennt sie den
 Datensatz und seine physische Endzeile. Ein regulärer Code besteht nach der
 Unicode-Normalisierung aus drei ASCII-Buchstaben.
 
