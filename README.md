@@ -1,6 +1,6 @@
 # CO2 Emissions Analysis
 
-[![CI](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml/badge.svg)](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml/badge.svg)](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) [![Lizenz: CC BY-NC-ND 4.0](https://img.shields.io/badge/Lizenz-CC%20BY--NC--ND%204.0-lightgrey.svg)](LICENSE)
 
 Schulprojekt zur Frage, wie gut sich jährliche CO₂-Emissionen aus Bevölkerungs-, Wirtschafts- und Energiedaten abschätzen lassen. Datenbasis: [CO₂-Datenkatalog von Our World in Data](https://catalog.ourworldindata.org/emissions/owid_co2/).
 
@@ -146,4 +146,4 @@ Ich habe die Daten bereinigt, die explorative Analyse dokumentiert, die Modelle 
 
 ## Code-Lizenz
 
-Der Code dieses Repositories steht unter der MIT-Lizenz – siehe [LICENSE](LICENSE). Für den Datensatz gelten zusätzlich die Bedingungen der jeweiligen Originalquellen.
+Der Code dieses Repositories steht unter der [Creative Commons Namensnennung – Nicht kommerziell – Keine Bearbeitungen 4.0 International](LICENSE) (CC BY-NC-ND 4.0). Du darfst es kopieren und weitergeben, solange du den Urheber nennst. Verkaufen oder sonst kommerziell nutzen ist nicht erlaubt, ebenso das Verbreiten veränderter Fassungen. Versionen, die vor dieser Änderung veröffentlicht wurden, bleiben unter ihrer bisherigen Lizenz (MIT). Für den Datensatz gelten die Bedingungen der jeweiligen Originalquellen.
