@@ -1,6 +1,6 @@
 # CO2 Emissions Analysis
 
-[![CI](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml/badge.svg)](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) [![Lizenz: CC BY-NC-ND 4.0](https://img.shields.io/badge/Lizenz-CC%20BY--NC--ND%204.0-lightgrey.svg)](LICENSE)
+[![CI](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml/badge.svg)](https://github.com/Momik-jpg/LB259/actions/workflows/ci.yml) [![Lizenz: Projektlizenz](https://img.shields.io/badge/Lizenz-Project-lightgrey.svg)](LICENSE)
 
 Schulprojekt zur Frage, wie gut sich jährliche CO₂-Emissionen aus Bevölkerungs-, Wirtschafts- und Energiedaten abschätzen lassen. Datenbasis: [CO₂-Datenkatalog von Our World in Data](https://catalog.ourworldindata.org/emissions/owid_co2/).
 
@@ -146,4 +146,4 @@ Ich habe die Daten bereinigt, die explorative Analyse dokumentiert, die Modelle 
 
 ## Code-Lizenz
 
-Der Code dieses Repositories steht unter der [Creative Commons Namensnennung – Nicht kommerziell – Keine Bearbeitungen 4.0 International](LICENSE) (CC BY-NC-ND 4.0). Du darfst es kopieren und weitergeben, solange du den Urheber nennst. Verkaufen oder sonst kommerziell nutzen ist nicht erlaubt, ebenso das Verbreiten veränderter Fassungen. Versionen, die vor dieser Änderung veröffentlicht wurden, bleiben unter ihrer bisherigen Lizenz (MIT). Für den Datensatz gelten die Bedingungen der jeweiligen Originalquellen.
+Für die eigenen Projektinhalte gilt die [Projektlizenz](LICENSE). Du darfst die Inhalte für nichtkommerzielle Zwecke nutzen, verändern und in Original- oder bearbeiteter Form weitergeben. Bei der Weitergabe müssen die Namensnennung von Andrin Maag (Momik-jpg) und der vollständige Lizenztext erhalten bleiben. Die Nutzung muss dem anwendbaren Recht entsprechen. Die Inhalte werden ohne Gewähr und, soweit gesetzlich zulässig, ohne Haftung bereitgestellt. Früher vergebene Lizenzen bleiben gültig. Für den Datensatz gelten die Bedingungen der jeweiligen Originalquellen.
