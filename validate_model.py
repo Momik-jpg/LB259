@@ -113,8 +113,8 @@ def load_data_with_quality(
     targets: list[float] = []
     countries: list[str] = []
     country_labels: dict[str, str] = {}
-    country_by_iso: dict[str, str] = {}
-    iso_by_country: dict[str, str] = {}
+    country_by_iso: dict[str, tuple[str, int, int]] = {}
+    iso_by_country: dict[str, tuple[str, int, int]] = {}
     country_year_records: dict[tuple[str, int], tuple[int, int]] = {}
     records_read = missing_country = invalid_numeric = invalid_row_shape = 0
 
@@ -193,7 +193,8 @@ def load_data_with_quality(
                     "Rescale the input or check its units before validation."
                 )
             key = country.casefold()
-            code = normalize_country_label(row.get("iso_code") or "").upper()
+            normalized_code = normalize_country_label(row.get("iso_code") or "")
+            code = normalized_code.upper()
             # OWID uses its own codes for regional aggregates and historical
             # entities. Mixing these into country holdouts can reintroduce the
             # held-out countries through aggregates. Kosovo is the explicit
@@ -205,12 +206,28 @@ def load_data_with_quality(
                 )
             # A code can reveal aliases hidden by label-only splitting. Do not
             # translate labels or change the existing split when mapping is consistent.
-            iso_alpha3 = len(code) == 3 and code.isascii() and code.isalpha()
-            if code == "OWID_KOS" or (iso_alpha3 and code not in {"NAN", "UNK", "XXX"}):
-                if country_by_iso.setdefault(code, key) != key:
-                    raise ValueError("Same ISO code has multiple country labels. Standardize them before validation.")
-                if iso_by_country.setdefault(key, code) != code:
-                    raise ValueError("Same country label has multiple ISO codes. Resolve them before validation.")
+            missing_code = code in {"", "NAN", "UNK", "XXX"}
+            iso_alpha3 = len(normalized_code) == 3 and normalized_code.isalpha()
+            if not normalized_code.isascii() or not (missing_code or iso_alpha3 or code == "OWID_KOS"):
+                raise ValueError(
+                    f"CSV record {records_read} has an invalid iso_code. "
+                    "Use three ASCII letters, OWID_KOS, or a documented missing-value placeholder. "
+                    f"The record ends at physical line {physical_line}."
+                )
+            if not missing_code:
+                for mapping, lookup, value, message in (
+                    (country_by_iso, code, key, "Same ISO code has multiple country labels."),
+                    (iso_by_country, key, code, "Same country label has multiple ISO codes."),
+                ):
+                    previous, first_record, first_line = mapping.setdefault(
+                        lookup, (value, records_read, physical_line)
+                    )
+                    if previous != value:
+                        raise ValueError(
+                            f"{message} CSV records {first_record} and {records_read} "
+                            f"end at physical lines {first_line} and {physical_line}. "
+                            "Resolve the conflict before validation."
+                        )
             if has_year:
                 year_text = unicodedata.normalize("NFKC", row["year"]).strip()
                 is_year_number = 1 <= len(year_text) <= 4 and year_text.isascii() and year_text.isdecimal()

@@ -143,26 +143,44 @@ class DataLoadingTests(unittest.TestCase):
 
     def test_same_iso_cannot_form_two_heldout_groups(self):
         rows = self.valid_rows()
-        rows[0].update(country="Germany", iso_code="DEU")
+        rows[0].update(country="Demo\nCountry", iso_code="DEU")
         rows.append({**rows[0], "country": "Deutschland", "iso_code": " deu "})
-        with self.assertRaisesRegex(ValueError, "Same ISO code has multiple country labels"):
+        with self.assertRaisesRegex(
+            ValueError,
+            "Same ISO code has multiple country labels.*CSV records 1 and 7 end at physical lines 3 and 9",
+        ):
             self.load_rows(rows, include_iso=True)
 
     def test_single_country_label_cannot_merge_multiple_iso_codes(self):
         rows = self.valid_rows()
-        rows[0].update(country="Sample Republic", iso_code="DEU")
+        rows[0].update(country="Sample\nRepublic", iso_code="DEU")
         rows.append({**rows[0], "country": " sample republic ", "iso_code": "bel"})
-        with self.assertRaisesRegex(ValueError, "Same country label has multiple ISO codes"):
+        with self.assertRaisesRegex(
+            ValueError,
+            "Same country label has multiple ISO codes.*CSV records 1 and 7 end at physical lines 3 and 9",
+        ):
             self.load_rows(rows, include_iso=True)
 
     def test_compatible_iso_spelling_and_missing_codes_remain_in_input(self):
         rows = self.valid_rows()
         rows[0].update(country="Belgium", iso_code="BEL")
         rows.append({**rows[0], "country": " BELGIUM ", "iso_code": " ｂｅｌ "})
-        rows.append({**rows[0], "country": "Belgium", "iso_code": ""})
+        for code in ("", " NAN ", "unk", "XXX"):
+            rows.append({**rows[0], "country": "Belgium", "iso_code": code})
         x, _, countries = self.load_rows(rows, include_iso=True)
-        self.assertEqual(len(x), 8)
-        self.assertEqual(3, list(countries).count("Belgium"))
+        self.assertEqual(len(x), 11)
+        self.assertEqual(6, list(countries).count("Belgium"))
+
+    def test_malformed_country_codes_are_reported_before_model_validation(self):
+        for code in ("CH-1", "D E U", "aß"):
+            with self.subTest(code=code):
+                rows = self.valid_rows()
+                rows[0].update(country="Germany", iso_code="DEU")
+                rows.append({**rows[0], "country": "Synthetic second label", "iso_code": code})
+                with self.assertRaisesRegex(
+                    ValueError, r"CSV record 7 has an invalid iso_code.*physical line 8"
+                ):
+                    self.load_rows(rows, include_iso=True)
 
     def test_provider_aggregate_or_historical_code_cannot_be_a_country_group(self):
         for country, code in (("World", " owid_wrl "), ("High income", "OWID_HIC"),
